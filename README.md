@@ -141,7 +141,7 @@ dotnet test
 # AI Architecture
 
 ## The AI capabilities are isolated in a Python/FastAPI service.
-
+```text
 Angular
    ↓
 ASP.NET Core
@@ -149,12 +149,13 @@ ASP.NET Core
 FastAPI AI Service
    ↓
 LLM / RAG
+```
 
-# Lesson 1 — Part 4: Clean the Foundation
+## Lesson 1 — Part 4: Clean the Foundation
 
-## Now we'll remove the generated template code and establish the repository standards.
+### Now we'll remove the generated template code and establish the repository standards.
 
-### 1. Go to the repository root
+#### 1. Go to the repository root
 
 You should currently be in:
 
@@ -177,7 +178,7 @@ You should get:
 D:\..\..\enterprise-ai-assistant
 ```
 
-### 2. Remove generated template classes
+#### 2. Remove generated template classes
 
 From the repository root, run:
 
@@ -191,7 +192,7 @@ For the API, inspect what was generated:
 Get-ChildItem backend\dotnet\src\EnterpriseAI.Api
 ```
 
-### 3. Create .gitignore
+#### 3. Create .gitignore
 
 At the repository root:
 
@@ -274,7 +275,7 @@ This is intentionally covering all three technologies we'll eventually have:
 Python
 Angular
 
-### 4. Create .editorconfig
+#### 4. Create .editorconfig
 
 This is important in a multi-language project.
 
@@ -328,7 +329,7 @@ indent_size = 2
 
 This gives the repository consistent formatting rules.
 
-### 5. Create README
+#### 5. Create README
 
 At the root:
 
@@ -336,7 +337,7 @@ At the root:
 New-Item README.md -ItemType File
 ```
 
-### 6. Create architecture documentation
+#### 6. Create architecture documentation
 
 Let's start documenting architectural decisions from day one.
 
@@ -349,7 +350,7 @@ code docs\architecture\overview.md
 ```
 
 
-### 7. Create an Architecture Decision Record
+#### 7. Create an Architecture Decision Record
 
 This is a very useful professional practice.
 
@@ -361,7 +362,7 @@ New-Item docs\decisions\ADR-001-polyglot-ai-architecture.md -ItemType File
 code docs\decisions\ADR-001-polyglot-ai-architecture.md
 ```
 
-### 8. Build again
+#### 8. Build again
 
 Now go back into the .NET project:
 
@@ -377,7 +378,7 @@ cd ..\..
 git status
 ```
 
-# 9. First commit
+#### 9. First commit
 
 Once dotnet build and dotnet test both succeed:
 
@@ -391,39 +392,39 @@ git commit -m "chore: initialize enterprise AI assistant architecture"
 git log --oneline -1
 ```
 
-# Business rules
+#### Business rules
 
-## Now let's define rules.
+##### Now let's define rules.
 
-### User
+##### User
 A user must have a unique email.
 An inactive user cannot use the application.
-### Conversation
+##### Conversation
 A conversation must belong to a user.
 A user can only access their own conversations.
 A conversation cannot exist without an owner.
-### Message
+##### Message
 A message must belong to a conversation.
 Content cannot be empty.
 A message must have a valid role.
-### Document
+##### Document
 A document must have an owner/uploader.
 Unsupported file types must be rejected.
 A document must have a processing status.
-### DocumentChunk
+##### DocumentChunk
 A chunk must belong to a document.
 ChunkIndex must be unique within a document.
 Content cannot be empty.
-### AI Usage
+##### AI Usage
 AI usage must belong to a user.
 Token counts cannot be negative.
 Latency cannot be negative.
 
-# Lesson 2 — Domain Design & Enterprise Requirements
+## Lesson 2 — Domain Design & Enterprise Requirements
 
-## 1. Our first business scope
+#### 1. Our first business scope
 
-### The Enterprise AI Assistant will initially support five major capabilities:
+##### The Enterprise AI Assistant will initially support five major capabilities:
 ```text
 Enterprise AI Assistant
 │
@@ -449,7 +450,7 @@ Enterprise AI Assistant
     └── Audit Logs
 ```
 
-### 2. Domain vs database
+#### 2. Domain vs database
 
 This distinction is important for your senior .NET development skills.
 
@@ -470,12 +471,12 @@ Document
 DocumentChunk
 AuditLog    
 
-### 3. User
+#### 3. User
 
 A User represents someone using the platform.
 
 Conceptually:
-
+```text
 User
 -------------------------
 Id
@@ -484,20 +485,21 @@ DisplayName
 IsActive
 CreatedAt
 UpdatedAt
-
+```
 Later we'll add:
-
+```text
 Roles
 Permissions
 LastLoginAt
-
+```
 Important rule
 
 A user can have many conversations:
 ```text
 User 1 ──────────── * Conversation
 ```
-### 4. Conversation
+
+#### 4. Conversation
 
 A conversation represents one AI chat session.
 
@@ -525,7 +527,7 @@ User
 ```
 A conversation belongs to exactly one user in our initial version.
 
-### 5. Message
+#### 5. Message
 
 A message is an individual interaction.
 ```text
@@ -563,7 +565,7 @@ Conversation
     "The policy states..."
 ```
 
-### 6. Why Message should be separate
+#### 6. Why Message should be separate
 
 Don't store the whole conversation as:
 ```text
@@ -580,7 +582,8 @@ Conversation
      ├── Message
      └── Message    
 ```
-### 7. Document
+
+#### 7. Document
 
 Now we introduce the knowledge side of the application.
 
@@ -615,7 +618,7 @@ Failed
 Archived     
 ```
 
-### 8. DocumentChunk
+#### 8. DocumentChunk
 
 This is particularly important for AI/RAG.
 
@@ -653,7 +656,7 @@ VectorId
 ```
 But we'll deliberately postpone those details.
 
-### 9. RAG relationship
+#### 9. RAG relationship
 
 Our eventual RAG pipeline becomes:
 
@@ -692,7 +695,7 @@ Relevant Chunks
 ```
 This is why the document domain belongs in our architecture from the beginning.
 
-### 10. AuditLog
+#### 10. AuditLog
 
 Enterprise systems need accountability.
 
@@ -726,7 +729,7 @@ We don't need to implement the complete auditing framework yet.
 
 We're defining the domain first.
 
-### 11. AI Usage
+#### 11. AI Usage
 
 This is something I strongly recommend adding to this project.
 
@@ -750,7 +753,7 @@ LatencyMs
 CreatedAt
 ```
 
-### 12. Final domain model
+#### 12. Final domain model
 
 Our initial model becomes:
 ```text
@@ -786,7 +789,7 @@ User
  └──────< AuditLog
  ```
 
-### 13. Business rules
+#### 13. Business rules
 
 Now let's define rules.
 
@@ -837,7 +840,7 @@ FastAPI
 Potential future services
 ```
 
-## Domain project structure
+### Domain project structure
 
 Now we're ready to create the structure.
 
@@ -876,7 +879,7 @@ EnterpriseAI.Domain
 └── Exceptions
 ```
 
-## First Architecture Decision
+### First Architecture Decision
 
 Let's record another ADR.
 
