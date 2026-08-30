@@ -27,3 +27,9 @@ dotnet add src\EnterpriseAI.Api\EnterpriseAI.Api.csproj reference src\Enterprise
 
 dotnet build
 dotnet test
+
+# To Check References
+dotnet list src\EnterpriseAI.Domain\EnterpriseAI.Domain.csproj reference
+dotnet list src\EnterpriseAI.Application\EnterpriseAI.Application.csproj reference
+dotnet list src\EnterpriseAI.Infrastructure\EnterpriseAI.Infrastructure.csproj reference
+dotnet list src\EnterpriseAI.Api\EnterpriseAI.Api.csproj reference

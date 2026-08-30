@@ -151,6 +151,154 @@ FastAPI AI Service
 LLM / RAG
 ```
 
+## Lesson 1 — Part 3: Initialize the .NET Solution
+Our first real implementation target is the ASP.NET Core backend.
+
+The architecture will be:
+```text
+backend/dotnet/
+│
+├── EnterpriseAI.sln
+│
+├── src/
+│   ├── EnterpriseAI.Api
+│   ├── EnterpriseAI.Application
+│   ├── EnterpriseAI.Domain
+│   └── EnterpriseAI.Infrastructure
+│
+└── tests/
+    ├── EnterpriseAI.UnitTests
+    └── EnterpriseAI.IntegrationTests
+```
+The dependency direction is important:
+```text
+             EnterpriseAI.Api
+                    │
+                    ▼
+          EnterpriseAI.Application
+                    │
+                    ▼
+             EnterpriseAI.Domain
+                    ▲
+                    │
+        EnterpriseAI.Infrastructure
+```
+Domain is the center of the architecture.
+
+### 1. Check your .NET SDK
+run:
+```powershell
+dotnet --version
+```
+Then:
+```powershell
+dotnet --list-sdks
+```
+### 2. Enter the .NET directory
+```powershell
+cd backend\dotnet
+```
+
+3. Create the solution
+
+Run:
+```powershell
+dotnet new sln -n EnterpriseAI
+```
+
+Depending on your SDK version, the generated solution would be:
+```text
+EnterpriseAI.slnx
+```
+
+### 3. Create the source directories
+```text
+mkdir src
+mkdir tests
+```
+
+### 4. Create the Domain, Application, Infrastructure, Api, UnitTests, and IntegrationTests projects
+```text
+dotnet new classlib -n EnterpriseAI.Domain -o src\EnterpriseAI.Domain
+dotnet new classlib -n EnterpriseAI.Application -o src\EnterpriseAI.Application
+dotnet new classlib -n EnterpriseAI.Infrastructure -o src\EnterpriseAI.Infrastructure
+dotnet new webapi -n EnterpriseAI.Api -o src\EnterpriseAI.Api
+
+dotnet new xunit -n EnterpriseAI.UnitTests -o tests\EnterpriseAI.UnitTests
+dotnet new xunit -n EnterpriseAI.IntegrationTests -o tests\EnterpriseAI.IntegrationTests
+```
+
+### 5. Add projects to the solution
+
+Run:
+```powershell
+dotnet sln add src\EnterpriseAI.Domain\EnterpriseAI.Domain.csproj
+dotnet sln add src\EnterpriseAI.Application\EnterpriseAI.Application.csproj
+dotnet sln add src\EnterpriseAI.Infrastructure\EnterpriseAI.Infrastructure.csproj
+dotnet sln add src\EnterpriseAI.Api\EnterpriseAI.Api.csproj
+dotnet sln add tests\EnterpriseAI.UnitTests\EnterpriseAI.UnitTests.csproj
+dotnet sln add tests\EnterpriseAI.IntegrationTests\EnterpriseAI.IntegrationTests.csproj
+```
+
+### 6. Add project references
+Now we establish our architecture.
+
+#### Application → Domain
+```powershell
+dotnet add src\EnterpriseAI.Application\EnterpriseAI.Application.csproj reference src\EnterpriseAI.Domain\EnterpriseAI.Domain.csproj
+```
+#### Infrastructure → Application
+```powershell
+dotnet add src\EnterpriseAI.Infrastructure\EnterpriseAI.Infrastructure.csproj reference src\EnterpriseAI.Application\EnterpriseAI.Application.csproj
+```
+#### Infrastructure → Domain
+```powershell
+dotnet add src\EnterpriseAI.Infrastructure\EnterpriseAI.Infrastructure.csproj reference src\EnterpriseAI.Domain\EnterpriseAI.Domain.csproj
+```
+#### API → Application
+```powershell
+dotnet add src\EnterpriseAI.Api\EnterpriseAI.Api.csproj reference src\EnterpriseAI.Application\EnterpriseAI.Application.csproj
+```
+#### API → Infrastructure
+```powershell
+dotnet add src\EnterpriseAI.Api\EnterpriseAI.Api.csproj reference src\EnterpriseAI.Infrastructure\EnterpriseAI.Infrastructure.csproj
+```
+Notice that we're not starting by writing an AI endpoint.
+
+We're building the foundation first:
+```text
+                    EnterpriseAI
+                         │
+          ┌──────────────┼──────────────┐
+          ▼              ▼              ▼
+        Domain      Application     Infrastructure
+          ▲              ▲              ▲
+          │              │              │
+          └──────────────┴──────────────┘
+                         │
+                         ▼
+                         API
+```
+Later:
+```text
+Angular
+   │
+   ▼
+ASP.NET Core API
+   │
+   ▼
+Application
+   │
+   ▼
+AI Gateway
+   │
+   ▼
+FastAPI
+   │
+   ▼
+LLM
+```
+
 ## Lesson 1 — Part 4: Clean the Foundation
 
 ### Now we'll remove the generated template code and establish the repository standards.
@@ -2934,3 +3082,802 @@ Python/FastAPI
 LLM
 ```
 
+## Lesson 5 — Infrastructure + PostgreSQL + EF Core
+
+We'll implement:
+```text
+EnterpriseAI.Infrastructure
+│
+├── Persistence
+│   ├── AppDbContext
+│   ├── Configurations
+│   └── Repositories
+│
+└── AI
+    └── FastApiAIService
+```
+We'll introduce:
+```text
+EF Core → PostgreSQL → migrations → repository implementations
+```
+
+Then we'll have:
+```text
+ASP.NET Core
+      │
+      ▼
+Application
+      │
+      ├──────────────► PostgreSQL
+      │
+      └──────────────► FastAPI AI Service
+
+```
+
+Excellent. This is where our architecture starts connecting to the real world.
+
+So far we have:
+```text
+Domain
+   ↑
+Application
+```
+Now we'll implement:
+```text
+Infrastructure
+   ├── PostgreSQL
+   ├── EF Core
+   ├── Repositories
+   └── FastAPI AI client
+```
+Our target architecture becomes:
+```text
+                    ┌──────────────────┐
+                    │  EnterpriseAI.Api│
+                    └────────┬─────────┘
+                             │
+                             ▼
+                    ┌──────────────────┐
+                    │   Application    │
+                    └───────┬──────────┘
+                            │
+             ┌──────────────┴──────────────┐
+             ▼                             ▼
+   ┌──────────────────┐          ┌──────────────────┐
+   │   Infrastructure │          │      Domain      │
+   │                  │          │                  │
+   │ EF Core          │          │ Business Rules   │
+   │ PostgreSQL       │          │ Entities         │
+   │ FastAPI Client   │          │                  │
+   └────────┬─────────┘          └──────────────────┘
+            │
+       ┌────┴─────┐
+       ▼          ▼
+ PostgreSQL    FastAPI
+
+```
+
+### 1. What you'll learn
+
+By the end of this lesson you'll understand:
+
+(.) EF Core architecture
+(.) PostgreSQL integration
+(.) DbContext
+(.) Entity configurations
+(.) Repository implementation
+(.) Dependency inversion in practice
+(.) EF Core migrations
+(.) Why EF Core attributes don't belong in Domain
+(.) How Infrastructure implements Application contracts
+
+This is very important for your .NET + AI portfolio project.
+
+### 2. Check your current structure
+
+You should currently have approximately:
+```text
+enterprise-ai-assistant
+│
+├── backend
+│   └── dotnet
+│       ├── src
+│       │   ├── EnterpriseAI.Api
+│       │   ├── EnterpriseAI.Application
+│       │   ├── EnterpriseAI.Domain
+│       │   └── EnterpriseAI.Infrastructure
+│       │
+│       └── tests
+│           ├── EnterpriseAI.UnitTests
+│           └── EnterpriseAI.IntegrationTests
+│
+└── docs
+```
+The Infrastructure project already exists from Lesson 1.
+
+### 3. Add EF Core packages from Root Directory
+Add PostgreSQL provider:
+```powershell
+dotnet add src\EnterpriseAI.Infrastructure\EnterpriseAI.Infrastructure.csproj package Npgsql.EntityFrameworkCore.PostgreSQL
+dotnet add src\EnterpriseAI.Api\EnterpriseAI.Api.csproj package Microsoft.EntityFrameworkCore.Design
+
+```
+Add EF Core design package:
+```powershell
+dotnet add src\EnterpriseAI.Infrastructure\EnterpriseAI.Infrastructure.csproj package Microsoft.EntityFrameworkCore.Design
+```
+Then install/update the EF CLI tool if necessary:
+```powershell
+dotnet tool install --global dotnet-ef
+```
+If it's already installed, use:
+```powershell
+dotnet tool update --global dotnet-ef
+```
+Verify:
+```powershell
+dotnet ef --version
+```
+
+### 4. Why PostgreSQL?
+
+We're deliberately using PostgreSQL instead of SQL Server.
+
+For an AI-oriented portfolio project, PostgreSQL gives us a very strong ecosystem:
+```text
+PostgreSQL
+    │
+    ├── Relational data
+    ├── JSON/JSONB
+    ├── Full-text search
+    └── pgvector
+```
+The last item is particularly interesting.
+
+Later we can use:
+```text
+PostgreSQL + pgvector
+```
+for storing AI embeddings.
+
+So eventually:
+```text
+Documents
+    ↓
+Chunks
+    ↓
+Embeddings
+    ↓
+PostgreSQL + pgvector
+```
+This makes our project much more realistic.
+
+### 5. Infrastructure structure
+
+Create:
+```powershell
+mkdir src\EnterpriseAI.Infrastructure\Persistence
+mkdir src\EnterpriseAI.Infrastructure\Persistence\Configurations
+mkdir src\EnterpriseAI.Infrastructure\Persistence\Repositories
+mkdir src\EnterpriseAI.Infrastructure\AI
+```
+
+We want:
+```text
+EnterpriseAI.Infrastructure
+│
+├── Persistence
+│   ├── AppDbContext.cs
+│   │
+│   ├── Configurations
+│   │   ├── UserConfiguration.cs
+│   │   ├── ConversationConfiguration.cs
+│   │   ├── MessageConfiguration.cs
+│   │   ├── DocumentConfiguration.cs
+│   │   ├── DocumentChunkConfiguration.cs
+│   │   ├── AIUsageConfiguration.cs
+│   │   └── AuditLogConfiguration.cs
+│   │
+│   └── Repositories
+│       ├── ConversationRepository.cs
+│       └── MessageRepository.cs
+│
+└── AI
+    └── FastApiAIService.cs
+```
+
+### 6. Create AppDbContext
+
+Create:
+```text
+src\EnterpriseAI.Infrastructure\Persistence\AppDbContext.cs
+```
+```powershell
+New-Item src\EnterpriseAI.Infrastructure\Persistence\AppDbContext.cs -ItemType File
+code src\EnterpriseAI.Infrastructure\Persistence\AppDbContext.cs
+```
+Add:
+```code C#
+using EnterpriseAI.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace EnterpriseAI.Infrastructure.Persistence;
+
+public sealed class AppDbContext : DbContext
+{
+    public AppDbContext(
+        DbContextOptions<AppDbContext> options)
+        : base(options)
+    {
+    }
+
+    public DbSet<User> Users => Set<User>();
+
+    public DbSet<Conversation> Conversations => Set<Conversation>();
+
+    public DbSet<Message> Messages => Set<Message>();
+
+    public DbSet<Document> Documents => Set<Document>();
+
+    public DbSet<DocumentChunk> DocumentChunks => Set<DocumentChunk>();
+
+    public DbSet<AIUsage> AIUsages => Set<AIUsage>();
+
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
+    protected override void OnModelCreating(
+        ModelBuilder modelBuilder)
+    {
+        modelBuilder.ApplyConfigurationsFromAssembly(
+            typeof(AppDbContext).Assembly);
+    }
+}
+```
+
+### 7. User configuration
+
+Create:
+```text
+src\EnterpriseAI.Infrastructure\Persistence\Configurations\UserConfiguration.cs
+```
+```powershell
+New-Item src\EnterpriseAI.Infrastructure\Persistence\Configurations\UserConfiguration.cs -ItemType File
+code src\EnterpriseAI.Infrastructure\Persistence\Configurations\UserConfiguration.cs
+```
+
+Add:
+```code C#
+using EnterpriseAI.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace EnterpriseAI.Infrastructure.Persistence.Configurations;
+
+public sealed class UserConfiguration
+    : IEntityTypeConfiguration<User>
+{
+    public void Configure(
+        EntityTypeBuilder<User> builder)
+    {
+        builder.ToTable("users");
+
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.Email)
+            .HasMaxLength(320)
+            .IsRequired();
+
+        builder.HasIndex(x => x.Email)
+            .IsUnique();
+
+        builder.Property(x => x.DisplayName)
+            .HasMaxLength(200)
+            .IsRequired();
+
+        builder.Property(x => x.IsActive)
+            .IsRequired();
+
+        builder.Property(x => x.CreatedAt)
+            .IsRequired();
+
+        builder.Property(x => x.UpdatedAt)
+            .IsRequired();
+    }
+}
+```
+
+### 8. Conversation configuration
+
+Create:
+```text
+src\EnterpriseAI.Infrastructure\Persistence\Configurations\ConversationConfiguration.cs
+```
+```powershell
+New-Item src\EnterpriseAI.Infrastructure\Persistence\Configurations\ConversationConfiguration.cs -ItemType File
+code src\EnterpriseAI.Infrastructure\Persistence\Configurations\ConversationConfiguration.cs
+```
+
+Add:
+```code C#
+using EnterpriseAI.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace EnterpriseAI.Infrastructure.Persistence.Configurations;
+
+public sealed class ConversationConfiguration
+    : IEntityTypeConfiguration<Conversation>
+{
+    public void Configure(
+        EntityTypeBuilder<Conversation> builder)
+    {
+        builder.ToTable("conversations");
+
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.Title)
+            .HasMaxLength(200)
+            .IsRequired();
+
+        builder.Property(x => x.UserId)
+            .IsRequired();
+
+        builder.HasIndex(x => x.UserId);
+
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+```
+
+### 9. Message configuration
+
+Create:
+```text
+src\EnterpriseAI.Infrastructure\Persistence\Configurations\MessageConfiguration.cs
+```
+```powershell
+New-Item src\EnterpriseAI.Infrastructure\Persistence\Configurations\MessageConfiguration.cs -ItemType File
+code src\EnterpriseAI.Infrastructure\Persistence\Configurations\MessageConfiguration.cs
+```
+
+Add:
+```code C#
+using EnterpriseAI.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace EnterpriseAI.Infrastructure.Persistence.Configurations;
+
+public sealed class MessageConfiguration
+    : IEntityTypeConfiguration<Message>
+{
+    public void Configure(
+        EntityTypeBuilder<Message> builder)
+    {
+        builder.ToTable("messages");
+
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.ConversationId)
+            .IsRequired();
+
+        builder.Property(x => x.Role)
+            .HasConversion<int>()
+            .IsRequired();
+
+        builder.Property(x => x.Content)
+            .IsRequired();
+
+        builder.HasIndex(x => x.ConversationId);
+
+        builder.HasOne<Conversation>()
+            .WithMany()
+            .HasForeignKey(x => x.ConversationId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+```
+
+### 10. Document configuration
+
+Create:
+```text
+src\EnterpriseAI.Infrastructure\Persistence\Configurations\DocumentConfiguration.cs
+```
+```powershell
+New-Item src\EnterpriseAI.Infrastructure\Persistence\Configurations\DocumentConfiguration.cs -ItemType File
+code src\EnterpriseAI.Infrastructure\Persistence\Configurations\DocumentConfiguration.cs
+```
+
+Add:
+```code C#
+using EnterpriseAI.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace EnterpriseAI.Infrastructure.Persistence.Configurations;
+
+public sealed class DocumentConfiguration
+    : IEntityTypeConfiguration<Document>
+{
+    public void Configure(
+        EntityTypeBuilder<Document> builder)
+    {
+        builder.ToTable("documents");
+
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.FileName)
+            .HasMaxLength(500)
+            .IsRequired();
+
+        builder.Property(x => x.ContentType)
+            .HasMaxLength(200)
+            .IsRequired();
+
+        builder.Property(x => x.Size)
+            .IsRequired();
+
+        builder.Property(x => x.Status)
+            .HasConversion<int>()
+            .IsRequired();
+
+        builder.Property(x => x.CreatedBy)
+            .IsRequired();
+
+        builder.HasIndex(x => x.CreatedBy);
+
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(x => x.CreatedBy)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+```
+
+### 11. DocumentChunk configuration
+
+Create:
+
+src\EnterpriseAI.Infrastructure\Persistence\Configurations\DocumentChunkConfiguration.cs
+
+New-Item src\EnterpriseAI.Infrastructure\Persistence\Configurations\DocumentChunkConfiguration.cs -ItemType File
+code src\EnterpriseAI.Infrastructure\Persistence\Configurations\DocumentChunkConfiguration.cs
+
+Add:
+
+using EnterpriseAI.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace EnterpriseAI.Infrastructure.Persistence.Configurations;
+
+public sealed class DocumentChunkConfiguration
+    : IEntityTypeConfiguration<DocumentChunk>
+{
+    public void Configure(
+        EntityTypeBuilder<DocumentChunk> builder)
+    {
+        builder.ToTable("document_chunks");
+
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.Content)
+            .IsRequired();
+
+        builder.Property(x => x.ChunkIndex)
+            .IsRequired();
+
+        builder.Property(x => x.TokenCount)
+            .IsRequired();
+
+        builder.HasIndex(x => new
+        {
+            x.DocumentId,
+            x.ChunkIndex
+        })
+        .IsUnique();
+
+        builder.HasOne<Document>()
+            .WithMany()
+            .HasForeignKey(x => x.DocumentId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+### 12. AIUsage configuration
+
+Create:
+
+src\EnterpriseAI.Infrastructure\Persistence\Configurations\AIUsageConfiguration.cs
+
+New-Item src\EnterpriseAI.Infrastructure\Persistence\Configurations\AIUsageConfiguration.cs -ItemType File
+code src\EnterpriseAI.Infrastructure\Persistence\Configurations\AIUsageConfiguration.cs
+
+Add:
+
+using EnterpriseAI.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace EnterpriseAI.Infrastructure.Persistence.Configurations;
+
+public sealed class AIUsageConfiguration
+    : IEntityTypeConfiguration<AIUsage>
+{
+    public void Configure(
+        EntityTypeBuilder<AIUsage> builder)
+    {
+        builder.ToTable("ai_usage");
+
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.Provider)
+            .HasMaxLength(100)
+            .IsRequired();
+
+        builder.Property(x => x.Model)
+            .HasMaxLength(200)
+            .IsRequired();
+
+        builder.Property(x => x.InputTokens)
+            .IsRequired();
+
+        builder.Property(x => x.OutputTokens)
+            .IsRequired();
+
+        builder.Property(x => x.LatencyMs)
+            .IsRequired();
+
+        builder.HasIndex(x => x.UserId);
+
+        builder.HasIndex(x => x.ConversationId);
+    }
+}
+
+### 13. AuditLog configuration
+
+Create:
+
+```powershell
+code src\EnterpriseAI.Infrastructure\Persistence\Configurations\AuditLogConfiguration.cs
+```
+
+Add:
+```code C#
+using EnterpriseAI.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace EnterpriseAI.Infrastructure.Persistence.Configurations;
+
+public sealed class AuditLogConfiguration
+    : IEntityTypeConfiguration<AuditLog>
+{
+    public void Configure(
+        EntityTypeBuilder<AuditLog> builder)
+    {
+        builder.ToTable("audit_logs");
+
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.Action)
+            .HasMaxLength(200)
+            .IsRequired();
+
+        builder.Property(x => x.EntityType)
+            .HasMaxLength(200)
+            .IsRequired();
+
+        builder.Property(x => x.Metadata);
+
+        builder.HasIndex(x => x.UserId);
+
+        builder.HasIndex(x => x.CreatedAt);
+    }
+}
+```
+
+### 14. Repository implementation
+
+We previously created:
+
+```code C#
+IConversationRepository
+``
+
+in Application.
+
+Now Infrastructure implements it.
+
+Create:
+```powershell
+code src\EnterpriseAI.Infrastructure\Persistence\Repositories\ConversationRepository.cs
+```
+Add:
+```code C#
+using EnterpriseAI.Application.Abstractions.Persistence;
+using EnterpriseAI.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace EnterpriseAI.Infrastructure.Persistence.Repositories;
+
+public sealed class ConversationRepository
+    : IConversationRepository
+{
+    private readonly AppDbContext _dbContext;
+
+    public ConversationRepository(
+        AppDbContext dbContext)
+    {
+        _dbContext = dbContext;
+    }
+
+    public async Task<Conversation?> GetByIdAsync(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Conversations
+            .FirstOrDefaultAsync(
+                x => x.Id == id,
+                cancellationToken);
+    }
+
+    public async Task AddAsync(
+        Conversation conversation,
+        CancellationToken cancellationToken = default)
+    {
+        await _dbContext.Conversations.AddAsync(
+            conversation,
+            cancellationToken);
+    }
+
+    public async Task SaveChangesAsync(
+        CancellationToken cancellationToken = default)
+    {
+        await _dbContext.SaveChangesAsync(
+            cancellationToken);
+    }
+}
+```
+
+Now we have:
+
+```text
+Application
+    │
+    │ defines
+    ▼
+IConversationRepository
+    ▲
+    │ implements
+    │
+Infrastructure
+    │
+    ▼
+ConversationRepository
+    │
+    ▼
+EF Core
+```
+
+That's **Dependency Inversion** in action.
+
+### 15. MessageRepository
+
+Create:
+
+code src\EnterpriseAI.Infrastructure\Persistence\Repositories\MessageRepository.cs
+
+Add:
+
+using EnterpriseAI.Application.Abstractions.Persistence;
+using EnterpriseAI.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace EnterpriseAI.Infrastructure.Persistence.Repositories;
+
+public sealed class MessageRepository
+    : IMessageRepository
+{
+    private readonly AppDbContext _dbContext;
+
+    public MessageRepository(
+        AppDbContext dbContext)
+    {
+        _dbContext = dbContext;
+    }
+
+    public async Task AddAsync(
+        Message message,
+        CancellationToken cancellationToken = default)
+    {
+        await _dbContext.Messages.AddAsync(
+            message,
+            cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Message>>
+        GetByConversationIdAsync(
+            Guid conversationId,
+            CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Messages
+            .Where(x => x.ConversationId == conversationId)
+            .OrderBy(x => x.CreatedAt)
+            .ToListAsync(cancellationToken);
+    }
+}
+
+
+### 16. Add Infrastructure DI
+
+Now we need a way to register Infrastructure services.
+
+Create:
+
+code src\EnterpriseAI.Infrastructure\DependencyInjection.cs
+
+Add:
+
+using EnterpriseAI.Application.Abstractions.Persistence;
+using EnterpriseAI.Infrastructure.Persistence;
+using EnterpriseAI.Infrastructure.Persistence.Repositories;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace EnterpriseAI.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddDbContext<AppDbContext>(options =>
+        {
+            options.UseNpgsql(configuration.GetConnectionString("DefaultConnection"));
+        });
+
+        services.AddScoped<IConversationRepository, ConversationRepository>();
+
+        services.AddScoped<IMessageRepository, MessageRepository>();
+
+        return services;
+    }
+}
+
+### 17. Configure PostgreSQL
+
+We need a connection string.
+
+Open:
+
+code src\EnterpriseAI.Api\appsettings.json
+
+Add:
+
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Host=localhost;Port=5432;Database=enterprise_ai;Username=postgres;Password=postgres"
+  }
+}
+
+### 18. Create the first migration
+
+run:
+
+dotnet ef migrations add InitialCreate `
+    --project src\EnterpriseAI.Infrastructure `
+    --startup-project src\EnterpriseAI.Api `
+    --output-dir Persistence\Migrations
+
+Apply migration
+
+Run:
+
+dotnet ef database update `
+    --project src\EnterpriseAI.Infrastructure `
+    --startup-project src\EnterpriseAI.Api    
