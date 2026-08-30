@@ -138,7 +138,7 @@ dotnet build
 dotnet test
 ```
 
-# AI Architecture
+### AI Architecture
 
 ## The AI capabilities are isolated in a Python/FastAPI service.
 ```text
@@ -2057,4 +2057,880 @@ API ─────────────► Application + Infrastructure
 ```
 Note:- The **Domain remains clean**.
 
+
+#### The biggest lesson isn't the C# syntax.
+
+It's this:
+```text
+Entities should protect their own valid state.
+```
+Bad:
+```code C#
+document.Status = DocumentStatus.Ready;
+```
+Better:
+```code C#
+document.StartProcessing();
+document.MarkReady();
+```
+Bad:
+```code C#
+user.Email = "";
+```
+Better:
+```code C#
+User.Create(email, displayName);
+```
+This is the difference between a collection of database objects and a domain model.
+
+## Lesson 4 — Application Layer & AI Abstractions
+
+Now we move into one of the most important parts of the architecture.
+
+So far:
+```text
+Domain
+   ↓
+Business objects + rules
+```
+Now we're going to build:
+```text
+Application
+   ↓
+Use cases + contracts
+```
+The Application layer is the brain of the enterprise API. It coordinates domain operations but does not know how databases, HTTP clients, FastAPI, or LLM providers are implemented.
+
+### 1. Where we are
+
+#### Our architecture is now:
+```text
+┌──────────────────────────┐
+│ EnterpriseAI.Api         │
+└────────────┬─────────────┘
+             │
+             ▼
+┌──────────────────────────┐
+│ EnterpriseAI.Application │  ← WE ARE HERE
+└────────────┬─────────────┘
+             │
+             ▼
+┌──────────────────────────┐
+│ EnterpriseAI.Domain      │
+└──────────────────────────┘
+```
+Infrastructure will eventually implement the contracts defined here:
+```text
+Application
+     │
+     ├── IConversationRepository
+     ├── IUserRepository
+     ├── IAIService
+     ├── IDocumentRepository
+     └── ...
+              ▲
+              │ implements
+              │
+       Infrastructure
+```
+Note:- This is **Dependency Inversion**.
+
+### 2. Why abstractions matter
+
+Imagine we write this directly inside our application:
+```code C#
+var client = new HttpClient();
+
+await client.PostAsync(
+    "http://localhost:8000/api/v1/ai/chat",
+    ...);
+
+```
+
+Now our Application layer knows:
+
+(.)HTTP
+(.)FastAPI
+(.)URL
+(.)serialization
+(.)network infrastructure
+
+That's undesirable.
+
+Instead:
+```code C#
+await aiService.ChatAsync(request);
+```
+The Application layer only knows:
+```code C#
+IAIService
+```
+Later:
+```text
+IAIService
+    ▲
+    │
+    ├── FastApiAIService
+    │
+    ├── AzureOpenAIService
+    │
+    └── MockAIService
+```
+The application doesn't care which implementation it receives.
+
+### 3. Create Application folders
+
+Go to:
+```text
+cd D:\Projects\Training\enterprise-ai-assistant\backend\dotnet
+```
+Create:
+```powershell
+mkdir src\EnterpriseAI.Application\Abstractions
+mkdir src\EnterpriseAI.Application\Abstractions\AI
+mkdir src\EnterpriseAI.Application\Abstractions\Persistence
+mkdir src\EnterpriseAI.Application\Conversations
+mkdir src\EnterpriseAI.Application\Documents
+mkdir src\EnterpriseAI.Application\Common
+```
+Our eventual structure:
+```text
+EnterpriseAI.Application
+│
+├── Abstractions
+│   ├── AI
+│   │   └── IAIService.cs
+│   │
+│   └── Persistence
+│       ├── IUserRepository.cs
+│       ├── IConversationRepository.cs
+│       └── IMessageRepository.cs
+│
+├── Conversations
+├── Documents
+└── Common
+```
+
+### 4. Create AI request contract
+
+Create:
+```text
+src\EnterpriseAI.Application\Abstractions\AI\AIChatRequest.cs
+```
+```powershell
+New-Item src\EnterpriseAI.Application\Abstractions\AI\AIChatRequest.cs -Item-Type File
+```
+Add:
+```code C#
+namespace EnterpriseAI.Application.Abstractions.AI;
+
+public sealed record AIChatRequest(
+    Guid UserId,
+    Guid ConversationId,
+    string Message);
+```
+We're using a record because this is essentially a data contract.
+
+It represents:
+```text
+"This is the information the application needs to ask the AI service a question."
+```
+
+### 5. Create AI response contract
+
+Create:
+```text
+src\EnterpriseAI.Application\Abstractions\AI\AIChatResponse.cs
+```
+```powershell
+New-Item src\EnterpriseAI.Application\Abstractions\AI\AIChatResponse.cs -ItemType File
+code src\EnterpriseAI.Application\Abstractions\AI\AIChatResponse.cs
+```
+Add:
+```code C#
+namespace EnterpriseAI.Application.Abstractions.AI;
+
+public sealed record AIChatResponse(
+    string Content,
+    int InputTokens,
+    int OutputTokens,
+    long LatencyMs);
+```
+Later we'll extend this with:
+```text
+Sources
+Model
+Provider
+ToolCalls
+FinishReason
+```
+But we're keeping the first version focused.
+
+### 6. Create IAIService
+
+Create:
+```text
+src\EnterpriseAI.Application\Abstractions\AI\IAIService.cs
+```
+```powershell
+New-Item src\EnterpriseAI.Application\Abstractions\AI\IAIService.cs -ItemType File
+code src\EnterpriseAI.Application\Abstractions\AI\IAIService.cs
+```
+Add:
+```code C#
+namespace EnterpriseAI.Application.Abstractions.AI;
+
+public interface IAIService
+{
+    Task<AIChatResponse> ChatAsync(
+        AIChatRequest request,
+        CancellationToken cancellationToken = default);
+}
+```
+This interface is extremely important.
+
+Our Application layer now says:
+```text
+"I need an AI capability."
+```
+It does not say:
+```text
+"I need FastAPI."
+```
+That's the architectural boundary.
+
+### 7. Add persistence abstractions
+
+We'll start with conversations.
+
+Create:
+```text
+src\EnterpriseAI.Application\Abstractions\Persistence\IConversationRepository.cs
+```
+```powershell
+New-Item src\EnterpriseAI.Application\Abstractions\Persistence\IConversationRepository.cs -ItemType File
+coed src\EnterpriseAI.Application\Abstractions\Persistence\IConversationRepository.cs
+```
+Add:
+```code C#
+using EnterpriseAI.Domain.Entities;
+
+namespace EnterpriseAI.Application.Abstractions.Persistence;
+
+public interface IConversationRepository
+{
+    Task<Conversation?> GetByIdAsync(
+        Guid id,
+        CancellationToken cancellationToken = default);
+
+    Task AddAsync(
+        Conversation conversation,
+        CancellationToken cancellationToken = default);
+
+    Task SaveChangesAsync(
+        CancellationToken cancellationToken = default);
+}
+```
+
+Notice:
+```text
+Application
+     │
+     ▼
+IConversationRepository
+     ▲
+     │
+Infrastructure
+     │
+     ▼
+EF Core / PostgreSQL
+```
+
+### 8. Message repository
+
+Create:
+```text
+src\EnterpriseAI.Application\Abstractions\Persistence\IMessageRepository.cs
+```
+```powershell
+New-Item src\EnterpriseAI.Application\Abstractions\Persistence\IMessageRepository.cs -ItemType File
+code src\EnterpriseAI.Application\Abstractions\Persistence\IMessageRepository.cs
+```
+Add:
+```code C#
+using EnterpriseAI.Domain.Entities;
+
+namespace EnterpriseAI.Application.Abstractions.Persistence;
+
+public interface IMessageRepository
+{
+    Task AddAsync(
+        Message message,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<Message>> GetByConversationIdAsync(
+        Guid conversationId,
+        CancellationToken cancellationToken = default);
+}
+```
+This gives us a clean persistence boundary.
+
+### 9. Create the first Application use case
+
+Now we implement an actual use case:
+```text
+Send a message to the AI assistant.
+```
+
+Create:
+```text
+src\EnterpriseAI.Application\Conversations\SendMessage
+```
+```powershell
+mkdir src\EnterpriseAI.Application\Conversations\SendMessage
+```
+
+### 10. Request DTO
+Create:
+```text
+src\EnterpriseAI.Application\Conversations\SendMessage\SendMessageRequest.cs
+````
+```powershell
+New-Item src\EnterpriseAI.Application\Conversations\SendMessage\SendMessageRequest.cs -ItemType File
+code src\EnterpriseAI.Application\Conversations\SendMessage\SendMessageRequest.cs
+```
+Add:
+```code C#
+namespace EnterpriseAI.Application.Conversations.SendMessage;
+
+public sealed record SendMessageRequest(
+    Guid UserId,
+    Guid ConversationId,
+    string Content);
+```
+
+### 11. Result DTO
+
+Create:
+```text
+src\EnterpriseAI.Application\Conversations\SendMessage\SendMessageResult.cs
+```
+```powershell
+New-Item src\EnterpriseAI.Application\Conversations\SendMessage\SendMessageResult.cs -ItemType File
+code src\EnterpriseAI.Application\Conversations\SendMessage\SendMessageResult.cs
+```
+Add:
+```code C#
+namespace EnterpriseAI.Application.Conversations.SendMessage;
+
+public sealed record SendMessageResult(
+    Guid UserMessageId,
+    Guid AssistantMessageId,
+    string Content,
+    int InputTokens,
+    int OutputTokens);
+```   
+
+### 12. Create the handler
+
+Create:
+```code C#
+src\EnterpriseAI.Application\Conversations\SendMessage\SendMessageHandler.cs
+```
+```powershell
+New-Item src\EnterpriseAI.Application\Conversations\SendMessage\SendMessageHandler.cs -ItemType File
+code src\EnterpriseAI.Application\Conversations\SendMessage\SendMessageHandler.cs
+```
+Add:
+```code C#
+using EnterpriseAI.Application.Abstractions.AI;
+using EnterpriseAI.Application.Abstractions.Persistence;
+using EnterpriseAI.Domain.Entities;
+using EnterpriseAI.Domain.Enums;
+
+namespace EnterpriseAI.Application.Conversations.SendMessage;
+
+public sealed class SendMessageHandler
+{
+    private readonly IConversationRepository _conversationRepository;
+    private readonly IMessageRepository _messageRepository;
+    private readonly IAIService _aiService;
+
+    public SendMessageHandler(
+        IConversationRepository conversationRepository,
+        IMessageRepository messageRepository,
+        IAIService aiService)
+    {
+        _conversationRepository = conversationRepository;
+        _messageRepository = messageRepository;
+        _aiService = aiService;
+    }
+
+    public async Task<SendMessageResult> HandleAsync(
+        SendMessageRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var conversation =
+            await _conversationRepository.GetByIdAsync(
+                request.ConversationId,
+                cancellationToken);
+
+        if (conversation is null)
+        {
+            throw new InvalidOperationException(
+                "Conversation was not found.");
+        }
+
+        if (conversation.UserId != request.UserId)
+        {
+            throw new UnauthorizedAccessException(
+                "The user does not own this conversation.");
+        }
+
+        var userMessage = Message.Create(
+            conversation.Id,
+            MessageRole.User,
+            request.Content);
+
+        await _messageRepository.AddAsync(
+            userMessage,
+            cancellationToken);
+
+        var aiResponse = await _aiService.ChatAsync(
+            new AIChatRequest(
+                request.UserId,
+                conversation.Id,
+                request.Content),
+            cancellationToken);
+
+        var assistantMessage = Message.Create(
+            conversation.Id,
+            MessageRole.Assistant,
+            aiResponse.Content);
+
+        assistantMessage.SetUsage(
+            aiResponse.InputTokens,
+            aiResponse.OutputTokens);
+
+        await _messageRepository.AddAsync(
+            assistantMessage,
+            cancellationToken);
+
+        await _conversationRepository.SaveChangesAsync(
+            cancellationToken);
+
+        return new SendMessageResult(
+            userMessage.Id,
+            assistantMessage.Id,
+            assistantMessage.Content,
+            aiResponse.InputTokens,
+            aiResponse.OutputTokens);
+    }
+}
+```
+
+### 13. Understand what just happened
+
+This is our first real application workflow:
+```text
+SendMessage
+     │
+     ▼
+Find Conversation
+     │
+     ▼
+Validate ownership
+     │
+     ▼
+Create User Message
+     │
+     ▼
+Call IAIService
+     │
+     ▼
+Create Assistant Message
+     │
+     ▼
+Persist
+     │
+     ▼
+Return Result
+```
+
+The handler knows **what should happen**.
+
+It doesn't know **how persistence or AI communication happens**.
+
+That's exactly what we want.
+
+### 14. Notice the AI boundary
+
+This line:
+```code C#
+var aiResponse = await _aiService.ChatAsync(...)
+```
+is the critical architectural point.
+
+The handler doesn't care whether the implementation is:
+```text
+FastAPI
+```
+or:
+```text
+Azure OpenAI
+```
+or:
+```text
+OpenAI
+```
+or:
+```text
+Mock AI
+```
+The Application layer only knows:
+```text
+IAIService
+```
+
+### 15. Create conversation use case
+
+Now let's add another basic use case.
+
+Create:
+```text
+src\EnterpriseAI.Application\Conversations\CreateConversation
+```
+```powershell
+mkdir src\EnterpriseAI.Application\Conversations\CreateConversation
+```
+Create: 
+```text
+src\EnterpriseAI.Application\Conversations\CreateConversation\CreateConversationRequest.cs
+```
+```powershell
+New-Item src\EnterpriseAI.Application\Conversations\CreateConversation\CreateConversationRequest.cs -ItemType File
+code src\EnterpriseAI.Application\Conversations\CreateConversation\CreateConversationRequest.cs
+```
+Add:
+```code C#
+namespace EnterpriseAI.Application.Conversations.CreateConversation;
+
+public sealed record CreateConversationRequest(
+    Guid UserId,
+    string? Title);
+```
+
+Create:
+```text
+src\EnterpriseAI.Application\Conversations\CreateConversation\CreateConversationResult.cs
+```
+```powershell
+New-Item src\EnterpriseAI.Application\Conversations\CreateConversation\CreateConversationResult.cs -ItemType File
+code src\EnterpriseAI.Application\Conversations\CreateConversation\CreateConversationResult.cs
+```
+Add:
+```code C#
+namespace EnterpriseAI.Application.Conversations.CreateConversation;
+
+public sealed record CreateConversationResult(
+    Guid Id,
+    Guid UserId,
+    string Title,
+    DateTimeOffset CreatedAt);
+```
+
+Create:
+```text
+src\EnterpriseAI.Application\Conversations\CreateConversation\CreateConversationHandler.cs
+```
+```powershell
+New-Item src\EnterpriseAI.Application\Conversations\CreateConversation\CreateConversationHandler.cs -ItemType File
+code src\EnterpriseAI.Application\Conversations\CreateConversation\CreateConversationHandler.cs
+```
+Add:
+```code C#
+using EnterpriseAI.Application.Abstractions.Persistence;
+using EnterpriseAI.Domain.Entities;
+
+namespace EnterpriseAI.Application.Conversations.CreateConversation;
+
+public sealed class CreateConversationHandler
+{
+    private readonly IConversationRepository _repository;
+
+    public CreateConversationHandler(
+        IConversationRepository repository)
+    {
+        _repository = repository;
+    }
+
+    public async Task<CreateConversationResult> HandleAsync(
+        CreateConversationRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var conversation = Conversation.Create(
+            request.UserId,
+            request.Title ?? "New conversation");
+
+        await _repository.AddAsync(
+            conversation,
+            cancellationToken);
+
+        await _repository.SaveChangesAsync(
+            cancellationToken);
+
+        return new CreateConversationResult(
+            conversation.Id,
+            conversation.UserId,
+            conversation.Title,
+            conversation.CreatedAt);
+    }
+}
+```
+
+### 16. Application dependency graph
+
+Our architecture now looks like this:
+```text
+                    API
+                     │
+                     ▼
+              Application
+                     │
+        ┌────────────┼────────────┐
+        ▼            ▼            ▼
+     Domain     IAIService    Repositories
+                      ▲             ▲
+                      │             │
+                      └──────┬──────┘
+                             │
+                       Infrastructure
+```
+This is the important part:
+```text
+Application → abstractions
+Infrastructure → implementations
+```
+not:
+```text
+Application → Infrastructure
+```
+
+### 17. Build
+
+Run:
+```powershell
+dotnet build
+```
+You should get:
+```text
+Build succeeded.
+```
+
+### 18. Now we need Application tests
+
+Create:
+```text
+tests\EnterpriseAI.UnitTests\Application
+```
+```powershell
+mkdir tests\EnterpriseAI.UnitTests\Application
+```
+And:
+```powershell
+mkdir tests\EnterpriseAI.UnitTests\Application\Conversations
+```
+
+### 19. Add a fake AI service
+
+This is a very important testing technique.
+
+Create:
+```text
+tests\EnterpriseAI.UnitTests\Application\FakeAIService.cs
+```
+```powershell
+New-Item tests\EnterpriseAI.UnitTests\Application\FakeAIService.cs -ItemType File
+code tests\EnterpriseAI.UnitTests\Application\FakeAIService.cs
+```
+Add:
+```code C#
+using EnterpriseAI.Application.Abstractions.AI;
+
+namespace EnterpriseAI.UnitTests.Application;
+
+public sealed class FakeAIService : IAIService
+{
+    public Task<AIChatResponse> ChatAsync(
+        AIChatRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(
+            new AIChatResponse(
+                "This is a test AI response.",
+                10,
+                20,
+                100));
+    }
+}
+```
+We can now test our application without calling a real LLM.
+
+
+### 20. Why this matters
+
+We do not want:
+```text
+dotnet test
+      ↓
+Internet
+      ↓
+LLM API
+      ↓
+Money
+      ↓
+Slow test
+```
+Instead:
+```text
+dotnet test
+     ↓
+FakeAIService
+     ↓
+Immediate deterministic result
+```
+This is how professional systems isolate external dependencies.
+
+### 21. Add test for SendMessage
+
+Create:
+```text
+tests\EnterpriseAI.UnitTests\Application\Conversations\SendMessageHandlerTests.cs
+```
+```powershell
+New-Item tests\EnterpriseAI.UnitTests\Application\Conversations\SendMessageHandlerTests.cs -ItemType File
+code tests\EnterpriseAI.UnitTests\Application\Conversations\SendMessageHandlerTests.cs
+```
+Add:
+```code C#
+using EnterpriseAI.Application.Abstractions.Persistence;
+using EnterpriseAI.Application.Conversations.SendMessage;
+using EnterpriseAI.Domain.Entities;
+
+using NSubstitute;
+
+namespace EnterpriseAI.UnitTests.Application.Conversations;
+
+public class SendMessageHandlerTests
+{
+    [Fact]
+    public async Task HandleAsync_ShouldCreateUserAndAssistantMessages()
+    {
+        var userId = Guid.NewGuid();
+        // var conversationId = Guid.NewGuid();
+
+        var conversation = Conversation.Create(
+            userId,
+            "Test conversation");
+
+        var conversationId = conversation.Id;
+
+        var conversationRepository =
+            Substitute.For<IConversationRepository>();
+
+        var messageRepository =
+            Substitute.For<IMessageRepository>();
+
+        var aiService =
+            new FakeAIService();
+
+        conversationRepository
+            .GetByIdAsync(
+                conversationId,
+                Arg.Any<CancellationToken>())
+            .Returns(conversation);
+
+        var handler = new SendMessageHandler(
+            conversationRepository,
+            messageRepository,
+            aiService);
+
+        var result = await handler.HandleAsync(
+            new SendMessageRequest(
+                userId,
+                conversationId,
+                "Hello AI"));
+
+        Assert.NotEqual(Guid.Empty, result.UserMessageId);
+        Assert.NotEqual(Guid.Empty, result.AssistantMessageId);
+        Assert.Equal(
+            "This is a test AI response.",
+            result.Content);
+
+        await messageRepository
+            .Received(2)
+            .AddAsync(
+                Arg.Any<Message>(),
+                Arg.Any<CancellationToken>());
+
+        await conversationRepository
+            .Received(1)
+            .SaveChangesAsync(
+                Arg.Any<CancellationToken>());
+    }
+}
+```
+
+For the repository mocks, let's first install a mocking framework.
+
+run:
+```powershell
+dotnet add tests\EnterpriseAI.UnitTests\EnterpriseAI.UnitTests.csproj package NSubstitute
+```
+
+Run Test:
+```powershell
+dotnet test
+```
+
+### 22. What we have achieved
+
+Our architecture has moved forward considerably:
+```text
+Angular
+   │
+   ▼
+ASP.NET Core API
+   │
+   ▼
+Application
+   │
+   ├── SendMessage
+   ├── CreateConversation
+   │
+   ├── IAIService
+   ├── IConversationRepository
+   └── IMessageRepository
+   │
+   ▼
+Domain
+```
+And the future Infrastructure layer will provide:
+```text
+IConversationRepository
+        ↓
+EF Core + PostgreSQL
+
+IMessageRepository
+        ↓
+EF Core + PostgreSQL
+
+IAIService
+        ↓
+FastAPI HTTP Client
+        ↓
+Python/FastAPI
+        ↓
+LLM
+```
 
