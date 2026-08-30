@@ -31,7 +31,7 @@ enterprise-ai-assistant/
 
 ## Backend Architecture
 
-# The ASP.NET Core backend follows Clean Architecture:
+### The ASP.NET Core backend follows Clean Architecture:
 
 ```text
 API
@@ -43,7 +43,7 @@ Domain
 Infrastructure
 ```
 
-# Setup .Net Projects
+## Setup .Net Projects
 Create Root Directory
 ```powershell
 mkdir enterprise-ai-assistant
@@ -75,40 +75,40 @@ To Check Folder Tree Structure
 tree /F /A
 ```
 
-# To Check .Net Version & SDK
+### To Check .Net Version & SDK
 ```powershell
 dotnet --version
 dotnet --list-sdks
 ```
-# Switch to beckend Directory
+### Switch to beckend Directory
 ```powershell
 cd backend\dotnet
 ```
-# Create the Solution "EnterpriseAI"
+### Create the Solution "EnterpriseAI"
 ```powershell
 dotnet new sln -n EnterpriseAI
 ```
-# Create Clean Architecture Layers
+### Create Clean Architecture Layers
 ```powershell
 mkdir src
 mkdir tests
 ```
-# Create Class Libraries (Domain, Application and Infrastructure) Projects
+### Create Class Libraries (Domain, Application and Infrastructure) Projects
 ```powershell
 dotnet new classlib -n EnterpriseAI.Domain -o src\EnterpriseAI.Domain
 dotnet new classlib -n EnterpriseAI.Application -o src\EnterpriseAI.Application
 dotnet new classlib -n EnterpriseAI.Infrastructure -o src\EnterpriseAI.Infrastructure
 ```
-# Create WebApi Project
+### Create WebApi Project
 ```powershell
 dotnet new webapi -n EnterpriseAI.Api -o src\EnterpriseAI.Api
 ```
-# Create Tests (UnitTest, IntegrationTest) Projects
+### Create Tests (UnitTest, IntegrationTest) Projects
 ```powershell
 dotnet new xunit -n EnterpriseAI.UnitTests -o tests\EnterpriseAI.UnitTests
 dotnet new xunit -n EnterpriseAI.IntegrationTests -o tests\EnterpriseAI.IntegrationTests
 ```
-# Add all Projects to Solution
+### Add all Projects to Solution
 ```powershell
 dotnet sln add src\EnterpriseAI.Domain\EnterpriseAI.Domain.csproj
 dotnet sln add src\EnterpriseAI.Application\EnterpriseAI.Application.csproj
@@ -117,30 +117,30 @@ dotnet sln add src\EnterpriseAI.Api\EnterpriseAI.Api.csproj
 dotnet sln add tests\EnterpriseAI.UnitTests\EnterpriseAI.UnitTests.csproj
 dotnet sln add tests\EnterpriseAI.IntegrationTests\EnterpriseAI.IntegrationTests.csproj
 ```
-# Add Project References -----------------------------------
+### Add Project References
 
-# Application -> Domain
+### Application -> Domain
 ```powershell
 dotnet add src\EnterpriseAI.Application\EnterpriseAI.Application.csproj reference src\EnterpriseAI.Domain\EnterpriseAI.Domain.csproj
 ```
-# Infrastructure -> Application & Domain
+### Infrastructure -> Application & Domain
 ```powershell
 dotnet add src\EnterpriseAI.Infrastructure\EnterpriseAI.Infrastructure.csproj reference src\EnterpriseAI.Application\EnterpriseAI.Application.csproj
 dotnet add src\EnterpriseAI.Infrastructure\EnterpriseAI.Infrastructure.csproj reference src\EnterpriseAI.Domain\EnterpriseAI.Domain.csproj
 ```
-# API -> Application & Infrastructure
+### API -> Application & Infrastructure
 ```powershell
 dotnet add src\EnterpriseAI.Api\EnterpriseAI.Api.csproj reference src\EnterpriseAI.Application\EnterpriseAI.Application.csproj
 ```
-# To Build & Test
+### To Build & Test
 ```powershell
 dotnet build 
 dotnet test
 ```
 
-## AI Architecture
+# AI Architecture
 
-# The AI capabilities are isolated in a Python/FastAPI service.
+## The AI capabilities are isolated in a Python/FastAPI service.
 
 Angular
    ↓
@@ -150,11 +150,11 @@ FastAPI AI Service
    ↓
 LLM / RAG
 
-### Lesson 1 — Part 4: Clean the Foundation
+# Lesson 1 — Part 4: Clean the Foundation
 
 ## Now we'll remove the generated template code and establish the repository standards.
 
-# 1. Go to the repository root
+### 1. Go to the repository root
 
 You should currently be in:
 
@@ -177,7 +177,7 @@ You should get:
 D:\..\..\enterprise-ai-assistant
 ```
 
-# 2. Remove generated template classes
+### 2. Remove generated template classes
 
 From the repository root, run:
 
@@ -191,7 +191,7 @@ For the API, inspect what was generated:
 Get-ChildItem backend\dotnet\src\EnterpriseAI.Api
 ```
 
-# 3. Create .gitignore
+### 3. Create .gitignore
 
 At the repository root:
 
@@ -274,7 +274,7 @@ This is intentionally covering all three technologies we'll eventually have:
 Python
 Angular
 
-# 4. Create .editorconfig
+### 4. Create .editorconfig
 
 This is important in a multi-language project.
 
@@ -328,7 +328,7 @@ indent_size = 2
 
 This gives the repository consistent formatting rules.
 
-# 5. Create README
+### 5. Create README
 
 At the root:
 
@@ -336,7 +336,7 @@ At the root:
 New-Item README.md -ItemType File
 ```
 
-# 6. Create architecture documentation
+### 6. Create architecture documentation
 
 Let's start documenting architectural decisions from day one.
 
@@ -349,7 +349,7 @@ code docs\architecture\overview.md
 ```
 
 
-# 7. Create an Architecture Decision Record
+### 7. Create an Architecture Decision Record
 
 This is a very useful professional practice.
 
@@ -361,7 +361,7 @@ New-Item docs\decisions\ADR-001-polyglot-ai-architecture.md -ItemType File
 code docs\decisions\ADR-001-polyglot-ai-architecture.md
 ```
 
-# 8. Build again
+### 8. Build again
 
 Now go back into the .NET project:
 
@@ -377,7 +377,7 @@ cd ..\..
 git status
 ```
 
-# 10. First commit
+# 9. First commit
 
 Once dotnet build and dotnet test both succeed:
 
@@ -391,40 +391,40 @@ git commit -m "chore: initialize enterprise AI assistant architecture"
 git log --oneline -1
 ```
 
-### Business rules
+# Business rules
 
 ## Now let's define rules.
 
-# User
+### User
 A user must have a unique email.
 An inactive user cannot use the application.
-# Conversation
+### Conversation
 A conversation must belong to a user.
 A user can only access their own conversations.
 A conversation cannot exist without an owner.
-# Message
+### Message
 A message must belong to a conversation.
 Content cannot be empty.
 A message must have a valid role.
-# Document
+### Document
 A document must have an owner/uploader.
 Unsupported file types must be rejected.
 A document must have a processing status.
-# DocumentChunk
+### DocumentChunk
 A chunk must belong to a document.
 ChunkIndex must be unique within a document.
 Content cannot be empty.
-# AI Usage
+### AI Usage
 AI usage must belong to a user.
 Token counts cannot be negative.
 Latency cannot be negative.
 
-### Lesson 2 — Domain Design & Enterprise Requirements
+# Lesson 2 — Domain Design & Enterprise Requirements
 
 ## 1. Our first business scope
 
-# The Enterprise AI Assistant will initially support five major capabilities:
-
+### The Enterprise AI Assistant will initially support five major capabilities:
+```text
 Enterprise AI Assistant
 │
 ├── Identity & Access
@@ -447,10 +447,11 @@ Enterprise AI Assistant
 │
 └── Governance
     └── Audit Logs
+```
 
-## 2. Domain vs database
+### 2. Domain vs database
 
-# This distinction is important for your senior .NET development skills.
+This distinction is important for your senior .NET development skills.
 
 Don't start with:
 
@@ -460,7 +461,7 @@ Start with:
 
 "What concepts exist in the business?"
 
-# For us:
+For us:
 
 User
 Conversation
@@ -469,9 +470,9 @@ Document
 DocumentChunk
 AuditLog    
 
-## 3. User
+### 3. User
 
-# A User represents someone using the platform.
+A User represents someone using the platform.
 
 Conceptually:
 
@@ -484,21 +485,21 @@ IsActive
 CreatedAt
 UpdatedAt
 
-# Later we'll add:
+Later we'll add:
 
 Roles
 Permissions
 LastLoginAt
 
-# Important rule
+Important rule
 
 A user can have many conversations:
 ```text
 User 1 ──────────── * Conversation
 ```
-## 4. Conversation
+### 4. Conversation
 
-# A conversation represents one AI chat session.
+A conversation represents one AI chat session.
 
 ```text
 Conversation
@@ -509,7 +510,7 @@ Title
 CreatedAt
 UpdatedAt
 ```
-# Relationship:
+Relationship:
 
 ```text
 User
@@ -524,7 +525,7 @@ User
 ```
 A conversation belongs to exactly one user in our initial version.
 
-## 5. Message
+### 5. Message
 
 A message is an individual interaction.
 ```text
@@ -562,9 +563,9 @@ Conversation
     "The policy states..."
 ```
 
-## 6. Why Message should be separate
+### 6. Why Message should be separate
 
-# Don't store the whole conversation as:
+Don't store the whole conversation as:
 ```text
 Conversation
 ----------------
@@ -579,9 +580,9 @@ Conversation
      ├── Message
      └── Message    
 ```
-## 7. Document
+### 7. Document
 
-# Now we introduce the knowledge side of the application.
+Now we introduce the knowledge side of the application.
 
 A user or administrator can upload documents.
 
@@ -614,9 +615,9 @@ Failed
 Archived     
 ```
 
-## 8. DocumentChunk
+### 8. DocumentChunk
 
-# This is particularly important for AI/RAG.
+This is particularly important for AI/RAG.
 
 A large document might contain:
 
@@ -652,9 +653,9 @@ VectorId
 ```
 But we'll deliberately postpone those details.
 
-## 9. RAG relationship
+### 9. RAG relationship
 
-# Our eventual RAG pipeline becomes:
+Our eventual RAG pipeline becomes:
 
 ```text
 PDF
@@ -691,9 +692,9 @@ Relevant Chunks
 ```
 This is why the document domain belongs in our architecture from the beginning.
 
-## 10. AuditLog
+### 10. AuditLog
 
-# Enterprise systems need accountability.
+Enterprise systems need accountability.
 
 We need to know:
 
@@ -725,9 +726,9 @@ We don't need to implement the complete auditing framework yet.
 
 We're defining the domain first.
 
-## 11. AI Usage
+### 11. AI Usage
 
-# This is something I strongly recommend adding to this project.
+This is something I strongly recommend adding to this project.
 
 AI isn't free.
 
@@ -749,9 +750,9 @@ LatencyMs
 CreatedAt
 ```
 
-## 12. Final domain model
+### 12. Final domain model
 
-# Our initial model becomes:
+Our initial model becomes:
 ```text
                        ┌──────────────┐
                        │     User     │
@@ -785,40 +786,40 @@ User
  └──────< AuditLog
  ```
 
-## 13. Business rules
+### 13. Business rules
 
 Now let's define rules.
 
-# User
+User
 ```text
 A user must have a unique email.
 An inactive user cannot use the application.
 ```
-# Conversation
+Conversation
 ```text
 A conversation must belong to a user.
 A user can only access their own conversations.
 A conversation cannot exist without an owner.
 ```
-# Message
+Message
 ```text
 A message must belong to a conversation.
 Content cannot be empty.
 A message must have a valid role.
 ```
-# Document
+Document
 ```text
 A document must have an owner/uploader.
 Unsupported file types must be rejected.
 A document must have a processing status.
 ```
-# DocumentChunk
+DocumentChunk
 ```text
 A chunk must belong to a document.
 ChunkIndex must be unique within a document.
 Content cannot be empty.
 ```
-# AI Usage
+AI Usage
 ```text
 AI usage must belong to a user.
 Token counts cannot be negative.
