@@ -1,9 +1,12 @@
+using EnterpriseAI.Application.Abstractions.AI;
 using EnterpriseAI.Application.Abstractions.Persistence;
+using EnterpriseAI.Infrastructure.AI;
 using EnterpriseAI.Infrastructure.Persistence;
 using EnterpriseAI.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace EnterpriseAI.Infrastructure;
 
@@ -19,6 +22,18 @@ public static class DependencyInjection
         services.AddScoped<IConversationRepository, ConversationRepository>();
 
         services.AddScoped<IMessageRepository, MessageRepository>();
+
+         services.Configure<AIOptions>(configuration.GetSection(AIOptions.SectionName));
+
+        services.AddHttpClient<IAIService, FastApiAIService>(
+        (serviceProvider, client) => {
+
+            var options = serviceProvider.GetRequiredService<IOptions<AIOptions>>().Value;
+
+            client.BaseAddress = new Uri(options.BaseUrl);
+
+            client.Timeout = TimeSpan.FromSeconds(60);
+        });
 
         return services;
     }

@@ -52,6 +52,10 @@ public class SendMessageHandlerTests
             "This is a test AI response.",
             result.Content);
 
+        Assert.Equal(
+            "test-model",
+            result.Model);
+
         await messageRepository
             .Received(2)
             .AddAsync(

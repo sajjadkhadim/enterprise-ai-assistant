@@ -78,6 +78,7 @@ public sealed class SendMessageHandler
             userMessage.Id,
             assistantMessage.Id,
             assistantMessage.Content,
+            aiResponse.Model,
             aiResponse.InputTokens,
             aiResponse.OutputTokens);
     }

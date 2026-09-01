@@ -11,6 +11,7 @@ public sealed class FakeAIService : IAIService
         return Task.FromResult(
             new AIChatResponse(
                 "This is a test AI response.",
+                "test-model",
                 10,
                 20,
                 100));
