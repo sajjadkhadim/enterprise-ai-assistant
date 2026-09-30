@@ -1,9 +1,30 @@
+using System.Text;
+using EnterpriseAI.Api.Authentication;
+using EnterpriseAI.Application.Abstractions.Authentication;
 using EnterpriseAI.Application.Conversations.CreateConversation;
 using EnterpriseAI.Application.Conversations.SendMessage;
 using EnterpriseAI.Infrastructure;
+using EnterpriseAI.Infrastructure.Authentication;
 using EnterpriseAI.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+
+const string AngularCorsPolicy = "AngularCorsPolicy";
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy(
+        AngularCorsPolicy,
+        policy =>
+        {
+            policy
+                .WithOrigins("http://localhost:4200")
+                .AllowAnyHeader()
+                .AllowAnyMethod();
+        });
+});
 
 builder.Services.AddControllers();
 
@@ -14,11 +35,49 @@ builder.Services.AddInfrastructure(
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUser,CurrentUser>();
+
+var jwtSection =
+    builder.Configuration.GetSection(
+        JwtOptions.SectionName);
+
+var jwtOptions =
+    jwtSection.Get<JwtOptions>()
+    ?? throw new InvalidOperationException(
+        "JWT configuration is missing.");
+
+builder.Services
+    .AddAuthentication(
+        JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters =
+            new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidateAudience = true,
+                ValidateLifetime = true,
+                ValidateIssuerSigningKey = true,
+
+                ValidIssuer = jwtOptions.Issuer,
+                ValidAudience = jwtOptions.Audience,
+
+                IssuerSigningKey =
+                    new SymmetricSecurityKey(
+                        Encoding.UTF8.GetBytes(
+                            jwtOptions.SecretKey))
+            };
+    });
+
+builder.Services.AddAuthorization();
+
 builder.Services.AddScoped<CreateConversationHandler>();
 builder.Services.AddScoped<SendMessageHandler>();
 
 var app = builder.Build();
 
+app.UseCors(AngularCorsPolicy);
 
 // using (var scope = app.Services.CreateScope())
 // {
@@ -37,24 +96,24 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+app.UseAuthentication();
+
+app.UseAuthorization();
+
 var summaries = new[]
 {
     "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
 };
 
-app.MapGet("/weatherforecast", () =>
+app.MapGet("/health", () =>
 {
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
+    var health = new {
+        Status = "Healthy",
+        Timestamp = DateTime.UtcNow        
+    };
+    return health;
 })
-.WithName("GetWeatherForecast");
+.WithName("GetHealthStatus");
 
 app.MapControllers();
 

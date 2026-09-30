@@ -1,19 +1,19 @@
 using System.Diagnostics;
 using System.Net.Http.Json;
 using EnterpriseAI.Application.Abstractions.AI;
+using Microsoft.Extensions.Options;
 
 namespace EnterpriseAI.Infrastructure.AI;
-
-using System.Diagnostics;
-using System.Net.Http.Json;
 
 public sealed class FastApiAIService : IAIService
 {
     private readonly HttpClient _httpClient;
+    private readonly AIOptions _options;
 
-    public FastApiAIService(HttpClient httpClient)
+    public FastApiAIService(HttpClient httpClient, IOptions<AIOptions> options)
     {
         _httpClient = httpClient;
+        _options = options.Value;
     }
 
     public async Task<AIChatResponse> ChatAsync(
@@ -22,8 +22,11 @@ public sealed class FastApiAIService : IAIService
     {
         var stopwatch = Stopwatch.StartNew();
 
-        var httpRequest = new FastApiChatRequest(
-            request.Message);
+        var httpRequest = new FastApiChatRequest(request.Message);
+
+        _httpClient.DefaultRequestHeaders.Clear();
+        _httpClient.DefaultRequestHeaders.Add("X-Service-Api-Key", _options.ServiceApiKey);
+        _httpClient.DefaultRequestHeaders.Add("X-User-Id", request.UserId.ToString());
 
         using var response = await _httpClient.PostAsJsonAsync(
             "/api/v1/ai/chat",
@@ -34,12 +37,18 @@ public sealed class FastApiAIService : IAIService
         {
             var body = await response.Content.ReadAsStringAsync(
                 cancellationToken);
-                
+
             Console.Write(body);
             throw new HttpRequestException(
                 $"AI service returned {(int)response.StatusCode}: {body}");
         }
 
+        var responseBody = await response.Content.ReadAsStringAsync(
+               cancellationToken);
+
+        Console.WriteLine(
+            $"FastAPI response: {responseBody}");
+            
         var result =
             await response.Content.ReadFromJsonAsync<FastApiChatResponse>(
                 cancellationToken);

@@ -1,6 +1,9 @@
 using EnterpriseAI.Application.Abstractions.AI;
 using EnterpriseAI.Application.Abstractions.Persistence;
+using EnterpriseAI.Application.Authentication.Login;
+using EnterpriseAI.Application.Authentication.Register;
 using EnterpriseAI.Infrastructure.AI;
+using EnterpriseAI.Infrastructure.Authentication;
 using EnterpriseAI.Infrastructure.Persistence;
 using EnterpriseAI.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -23,10 +26,21 @@ public static class DependencyInjection
 
         services.AddScoped<IMessageRepository, MessageRepository>();
 
-         services.Configure<AIOptions>(configuration.GetSection(AIOptions.SectionName));
+        services.Configure<AIOptions>(configuration.GetSection(AIOptions.SectionName));
 
+        services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
+
+        services.AddScoped<RegisterHandler>();
+        services.AddScoped<LoginHandler>();
+
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IPasswordHasher, PasswordHasher>();
+        services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
+
+        services.Configure<AIOptions>(configuration.GetSection(AIOptions.SectionName));
         services.AddHttpClient<IAIService, FastApiAIService>(
-        (serviceProvider, client) => {
+        (serviceProvider, client) =>
+        {
 
             var options = serviceProvider.GetRequiredService<IOptions<AIOptions>>().Value;
 

@@ -14,15 +14,15 @@ public static class DevelopmentDataSeeder
             return;
         }
 
-        var user = User.Create(
-            "developer@example.com",
-            "Development User");
+        // var user = User.Create(
+        //     "developer@example.com",
+        //     "Development User");
 
-        await dbContext.Users.AddAsync(
-            user,
-            cancellationToken);
+        // await dbContext.Users.AddAsync(
+        //     user,
+        //     cancellationToken);
 
-        await dbContext.SaveChangesAsync(
-            cancellationToken);
+        // await dbContext.SaveChangesAsync(
+        //     cancellationToken);
     }
 }

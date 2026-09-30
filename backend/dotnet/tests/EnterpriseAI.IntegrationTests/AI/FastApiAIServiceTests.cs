@@ -1,5 +1,6 @@
 using EnterpriseAI.Application.Abstractions.AI;
 using EnterpriseAI.Infrastructure.AI;
+using Microsoft.Extensions.Options;
 
 namespace EnterpriseAI.IntegrationTests.AI;
 
@@ -14,12 +15,17 @@ public class FastApiAIServiceTests
         using var httpClient =
             new HttpClient(handler)
             {
-                BaseAddress =
-                    new Uri("http://localhost")
+                BaseAddress = new Uri("http://localhost")
             };
 
-        var service =
-            new FastApiAIService(httpClient);
+        var options = Options.Create(
+            new AIOptions
+            {
+                BaseUrl = "http://localhost",
+                ServiceApiKey = "test-service-key"
+            });
+
+        var service = new FastApiAIService(httpClient, options);
 
         var request = new AIChatRequest(
             Guid.NewGuid(),

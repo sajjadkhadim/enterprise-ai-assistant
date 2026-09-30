@@ -1,0 +1,80 @@
+<div class="chat-page">
+
+  <header class="chat-header">
+    <div>
+      <h2>AI Assistant</h2>
+
+      <p>
+        Ask anything about your work.
+      </p>
+    </div>
+  </header>
+
+  <section class="messages">
+
+    @if (messages.length === 0) {
+      <div class="empty-state">
+        <h3>How can I help you?</h3>
+
+        <p>
+          Start a conversation with the AI assistant.
+        </p>
+      </div>
+    }
+
+    @for (message of messages; track $index) {
+      <div
+        class="message"
+        [class.user]="message.role === 'user'"
+        [class.assistant]="message.role === 'assistant'">
+
+        <div class="message-content">
+          {{ message.content }}
+        </div>
+
+      </div>
+    }
+
+    @if (isSending) {
+      <div class="message assistant">
+        <div class="message-content">
+          Thinking...
+        </div>
+      </div>
+    }
+
+  </section>
+
+  @if (errorMessage) {
+    <div class="error">
+      {{ errorMessage }}
+    </div>
+  }
+
+  <form
+    class="composer"
+    (ngSubmit)="sendMessage()">
+
+    <textarea
+      name="message"
+      [(ngModel)]="messageText"
+      placeholder="Message the AI assistant..."
+      rows="2"
+      [disabled]="isSending">
+    </textarea>
+
+    <button
+      type="submit"
+      [disabled]="!messageText.trim() || isSending">
+
+      @if (isSending) {
+        Sending...
+      } @else {
+        Send
+      }
+
+    </button>
+
+  </form>
+
+</div>

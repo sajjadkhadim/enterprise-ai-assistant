@@ -1,5 +1,5 @@
 namespace EnterpriseAI.Application.Conversations.CreateConversation;
 
 public sealed record CreateConversationRequest(
-    Guid UserId,
+    // Guid UserId,
     string? Title);

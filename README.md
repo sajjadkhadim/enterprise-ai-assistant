@@ -1952,6 +1952,7 @@ public sealed class AuditLog : Entity
     }
 }
 ```
+
 ### 15. Build
 
 Now run:
@@ -3881,3 +3882,268 @@ Run:
 dotnet ef database update `
     --project src\EnterpriseAI.Infrastructure `
     --startup-project src\EnterpriseAI.Api    
+
+
+## Lesson 6 — FastAPI ↔ .NET AI Integration
+
+Excellent. This is one of the most important lessons in the entire project.
+
+We're going to connect the .NET enterprise backend we built to your existing FastAPI AI service.
+
+The target architecture is:
+```text
+                         Client
+                           │
+                           ▼
+                  ┌─────────────────┐
+                  │ ASP.NET Core API│
+                  └────────┬────────┘
+                           │
+                           ▼
+                  ┌─────────────────┐
+                  │   Application   │
+                  │ SendMessage      │
+                  │ Handler          │
+                  └────────┬────────┘
+                           │
+                           ▼
+                       IAIService
+                           │
+                           ▼
+                  ┌─────────────────┐
+                  │ FastApiAIService│
+                  └────────┬────────┘
+                           │
+                       HTTP/JSON
+                           │
+                           ▼
+                  ┌─────────────────┐
+                  │ FastAPI AI      │
+                  │ Service         │
+                  └────────┬────────┘
+                           │
+                           ▼
+                         LLM
+```
+This gives us a very realistic enterprise architecture:
+
+.NET = enterprise/business platform
+
+Python/FastAPI = AI platform
+
+Create: 
+code src\EnterpriseAI.Infrastructure\AI\FastApiChatRequest.cs
+
+Add: 
+namespace EnterpriseAI.Infrastructure.AI;
+
+internal sealed record FastApiChatRequest(
+    Guid UserId,
+    Guid ConversationId,
+    string Message);
+
+Create:
+
+code src\EnterpriseAI.Infrastructure\AI\FastApiChatResponse.cs
+
+Add: 
+
+namespace EnterpriseAI.Infrastructure.AI;
+
+internal sealed record FastApiChatResponse(
+    string Content,
+    int InputTokens,
+    int OutputTokens,
+    long LatencyMs);
+
+Create:
+
+code src\EnterpriseAI.Infrastructure\AI\AIOptions.cs
+
+Add:
+
+namespace EnterpriseAI.Infrastructure.AI;
+
+public sealed class AIOptions
+{
+    public const string SectionName = "AI";
+
+    public string BaseUrl { get; set; } = string.Empty;
+}
+
+
+
+Create:
+
+code src\EnterpriseAI.Infrastructure\AI\FastApiAIService.cs
+
+Use:
+
+using System.Diagnostics;
+using System.Net.Http.Json;
+using EnterpriseAI.Application.Abstractions.AI;
+
+namespace EnterpriseAI.Infrastructure.AI;
+
+public sealed class FastApiAIService : IAIService
+{
+    private readonly HttpClient _httpClient;
+
+    public FastApiAIService(HttpClient httpClient)
+    {
+        _httpClient = httpClient;
+    }
+
+    public async Task<AIChatResponse> ChatAsync(
+        AIChatRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var stopwatch = Stopwatch.StartNew();
+
+        var httpRequest = new FastApiChatRequest(
+            request.UserId,
+            request.ConversationId,
+            request.Message);
+
+        using var response = await _httpClient.PostAsJsonAsync(
+            "/api/v1/ai/chat",
+            httpRequest,
+            cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var body = await response.Content.ReadAsStringAsync(
+                cancellationToken);
+
+            throw new HttpRequestException(
+                $"AI service returned {(int)response.StatusCode}: {body}");
+        }
+
+        var result =
+            await response.Content.ReadFromJsonAsync<FastApiChatResponse>(
+                cancellationToken);
+
+        if (result is null)
+        {
+            throw new InvalidOperationException(
+                "AI service returned an empty response.");
+        }
+
+        stopwatch.Stop();
+
+        return new AIChatResponse(
+            result.Content,
+            result.InputTokens,
+            result.OutputTokens,
+            stopwatch.ElapsedMilliseconds);
+    }
+}
+
+### To Add missing packages
+
+dotnet add .\src\EnterpriseAI.Infrastructure\EnterpriseAI.Infrastructure.csproj package Microsoft.Extensions.Options.ConfigurationExtensions
+dotnet add .\src\EnterpriseAI.Infrastructure\EnterpriseAI.Infrastructure.csproj package Microsoft.Extensions.Http
+
+dotnet add .\src\EnterpriseAI.Infrastructure package Microsoft.AspNetCore.Authentication.JwtBearer
+
+Create:
+
+mkdir tests\EnterpriseAI.IntegrationTests\AI
+
+Create:
+
+code tests\EnterpriseAI.IntegrationTests\AI\FakeHttpMessageHandler.cs
+
+Add:
+
+using System.Net;
+using System.Net.Http;
+using System.Text;
+
+namespace EnterpriseAI.IntegrationTests.AI;
+
+public sealed class FakeHttpMessageHandler
+    : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken)
+    {
+        var json = """
+        {
+            "content": "Hello from the AI service.",
+            "inputTokens": 15,
+            "outputTokens": 30,
+            "latencyMs": 250
+        }
+        """;
+
+        var response = new HttpResponseMessage(
+            HttpStatusCode.OK)
+        {
+            Content = new StringContent(
+                json,
+                Encoding.UTF8,
+                "application/json")
+        };
+
+        return Task.FromResult(response);
+    }
+}
+
+Create:
+
+code tests\EnterpriseAI.IntegrationTests\AI\FastApiAIServiceTests.cs
+
+Add:
+
+using EnterpriseAI.Application.Abstractions.AI;
+using EnterpriseAI.Infrastructure.AI;
+
+namespace EnterpriseAI.IntegrationTests.AI;
+
+public class FastApiAIServiceTests
+{
+    [Fact]
+    public async Task ChatAsync_ShouldReturnAIResponse()
+    {
+        var handler =
+            new FakeHttpMessageHandler();
+
+        using var httpClient =
+            new HttpClient(handler)
+            {
+                BaseAddress =
+                    new Uri("http://localhost")
+            };
+
+        var service =
+            new FastApiAIService(httpClient);
+
+        var request = new AIChatRequest(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "Hello AI");
+
+        var result =
+            await service.ChatAsync(request);
+
+        Assert.Equal(
+            "Hello from the AI service.",
+            result.Content);
+
+        Assert.Equal(
+            15,
+            result.InputTokens);
+
+        Assert.Equal(
+            30,
+            result.OutputTokens);
+    }
+}
+
+
+Add Reference:
+
+dotnet add .\tests\EnterpriseAI.IntegrationTests\EnterpriseAI.IntegrationTests.csproj reference .\src\EnterpriseAI.Infrastructure\EnterpriseAI.Infrastructure.csproj
+

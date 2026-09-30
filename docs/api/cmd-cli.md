@@ -24,3 +24,14 @@ New-Item .gitignore -ItemType File
 code .gitignore
 
 New-Item docs\architecture\overview.md -ItemType File
+
+# To Clean Solution
+
+dotnet clean
+
+Get-ChildItem -Path . -Include bin,obj -Directory -Recurse |
+    Remove-Item -Recurse -Force
+
+dotnet build
+
+dotnet test

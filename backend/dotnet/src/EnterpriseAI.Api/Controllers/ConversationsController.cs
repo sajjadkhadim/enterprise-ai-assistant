@@ -1,11 +1,13 @@
 using EnterpriseAI.Application.Conversations.CreateConversation;
 using EnterpriseAI.Application.Conversations.SendMessage;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace EnterpriseAI.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/conversations")]
+[Authorize]
 public sealed class ConversationsController : ControllerBase
 {
     private readonly CreateConversationHandler _createConversationHandler;
@@ -24,9 +26,10 @@ public sealed class ConversationsController : ControllerBase
         [FromBody] CreateConversationRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await _createConversationHandler.HandleAsync(
-            request,
-            cancellationToken);
+        var result =
+            await _createConversationHandler.HandleAsync(
+                request,
+                cancellationToken);
 
         return Created(
             $"/api/v1/conversations/{result.Id}",
@@ -39,16 +42,19 @@ public sealed class ConversationsController : ControllerBase
         [FromBody] SendMessageRequest request,
         CancellationToken cancellationToken)
     {
-        if (conversationId != request.ConversationId)
-        {
-            return BadRequest(
-                "Conversation ID in route does not match request.");
-        }
+        // if (conversationId != request.ConversationId)
+        // {
+        //     return BadRequest(
+        //         "Conversation ID in route does not match request.");
+        // }
 
-        var result = await _sendMessageHandler.HandleAsync(
-            request,
-            cancellationToken);
+        var result =
+            await _sendMessageHandler.HandleAsync(
+                conversationId,
+                request,
+                cancellationToken);
 
         return Ok(result);
     }
 }
+

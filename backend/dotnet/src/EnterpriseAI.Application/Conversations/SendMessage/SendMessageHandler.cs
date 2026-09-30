@@ -1,4 +1,5 @@
 using EnterpriseAI.Application.Abstractions.AI;
+using EnterpriseAI.Application.Abstractions.Authentication;
 using EnterpriseAI.Application.Abstractions.Persistence;
 using EnterpriseAI.Domain.Entities;
 using EnterpriseAI.Domain.Enums;
@@ -10,24 +11,30 @@ public sealed class SendMessageHandler
     private readonly IConversationRepository _conversationRepository;
     private readonly IMessageRepository _messageRepository;
     private readonly IAIService _aiService;
+    private readonly ICurrentUser _currentUser;
 
     public SendMessageHandler(
         IConversationRepository conversationRepository,
         IMessageRepository messageRepository,
-        IAIService aiService)
+        IAIService aiService,
+        ICurrentUser currentUser)
     {
         _conversationRepository = conversationRepository;
         _messageRepository = messageRepository;
         _aiService = aiService;
+        _currentUser = currentUser;
     }
 
     public async Task<SendMessageResult> HandleAsync(
+        Guid conversationId,
         SendMessageRequest request,
         CancellationToken cancellationToken = default)
     {
+        var userId = _currentUser.UserId;
+
         var conversation =
             await _conversationRepository.GetByIdAsync(
-                request.ConversationId,
+                conversationId,
                 cancellationToken);
 
         if (conversation is null)
@@ -36,7 +43,7 @@ public sealed class SendMessageHandler
                 "Conversation was not found.");
         }
 
-        if (conversation.UserId != request.UserId)
+        if (conversation.UserId != userId)
         {
             throw new UnauthorizedAccessException(
                 "The user does not own this conversation.");
@@ -45,7 +52,7 @@ public sealed class SendMessageHandler
         var userMessage = Message.Create(
             conversation.Id,
             MessageRole.User,
-            request.Content);
+            request.Message);
 
         await _messageRepository.AddAsync(
             userMessage,
@@ -53,9 +60,9 @@ public sealed class SendMessageHandler
 
         var aiResponse = await _aiService.ChatAsync(
             new AIChatRequest(
-                request.UserId,
+                userId,
                 conversation.Id,
-                request.Content),
+                request.Message),
             cancellationToken);
 
         var assistantMessage = Message.Create(

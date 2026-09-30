@@ -9,7 +9,8 @@ public class UserTests
     {
         var user = User.Create(
             "  USER@EXAMPLE.COM  ",
-            " Sajjad ");
+            " Sajjad ",
+            "hashed-password");
 
         Assert.NotEqual(Guid.Empty, user.Id);
         Assert.Equal("user@example.com", user.Email);
@@ -22,7 +23,8 @@ public class UserTests
     {
         var action = () => User.Create(
             "",
-            "Sajjad");
+            "Sajjad",
+            "hashed-password");
 
         Assert.Throws<ArgumentException>(action);
     }
@@ -32,7 +34,8 @@ public class UserTests
     {
         var user = User.Create(
             "user@example.com",
-            "Sajjad");
+            "Sajjad",
+            "hashed-password");
 
         user.Deactivate();
 
