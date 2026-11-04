@@ -1,5 +1,6 @@
 using EnterpriseAI.Application.Conversations.CreateConversation;
 using EnterpriseAI.Application.Conversations.GetConversations;
+using EnterpriseAI.Application.Conversations.GetMessages;
 using EnterpriseAI.Application.Conversations.SendMessage;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -14,27 +15,30 @@ public sealed class ConversationsController : ControllerBase
     private readonly CreateConversationHandler _createConversationHandler;
     private readonly SendMessageHandler _sendMessageHandler;
     private readonly GetConversationsHandler _getConversationsHandler;
+    private readonly GetMessagesHandler _getMessagesHandler;
 
     public ConversationsController(
         CreateConversationHandler createConversationHandler,
         SendMessageHandler sendMessageHandler,
-         GetConversationsHandler getConversationsHandler)
+         GetConversationsHandler getConversationsHandler,
+         GetMessagesHandler getMessagesHandler)
     {
         _createConversationHandler = createConversationHandler;
         _sendMessageHandler = sendMessageHandler;
         _getConversationsHandler = getConversationsHandler;
+        _getMessagesHandler = getMessagesHandler;
     }
 
     [HttpGet]
-public async Task<ActionResult<IReadOnlyList<ConversationListItem>>> GetAll(
+    public async Task<ActionResult<IReadOnlyList<ConversationListItem>>> GetAll(
     CancellationToken cancellationToken)
-{
-    var result =
-        await _getConversationsHandler.HandleAsync(
-            cancellationToken);
+    {
+        var result =
+            await _getConversationsHandler.HandleAsync(
+                cancellationToken);
 
-    return Ok(result);
-}
+        return Ok(result);
+    }
 
     [HttpPost]
     public async Task<ActionResult<CreateConversationResult>> Create(
@@ -51,7 +55,18 @@ public async Task<ActionResult<IReadOnlyList<ConversationListItem>>> GetAll(
             result);
     }
 
-    
+    [HttpGet("{conversationId:guid}/messages")]
+    public async Task<ActionResult<IReadOnlyList<ConversationMessageItem>>> GetMessages(
+    Guid conversationId,
+    CancellationToken cancellationToken)
+    {
+        var result =
+            await _getMessagesHandler.HandleAsync(
+                conversationId,
+                cancellationToken);
+
+        return Ok(result);
+    }
 
     [HttpPost("{conversationId:guid}/messages")]
     public async Task<ActionResult<SendMessageResult>> SendMessage(

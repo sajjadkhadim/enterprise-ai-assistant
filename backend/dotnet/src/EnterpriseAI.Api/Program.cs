@@ -3,6 +3,7 @@ using EnterpriseAI.Api.Authentication;
 using EnterpriseAI.Application.Abstractions.Authentication;
 using EnterpriseAI.Application.Conversations.CreateConversation;
 using EnterpriseAI.Application.Conversations.GetConversations;
+using EnterpriseAI.Application.Conversations.GetMessages;
 using EnterpriseAI.Application.Conversations.SendMessage;
 using EnterpriseAI.Infrastructure;
 using EnterpriseAI.Infrastructure.Authentication;
@@ -76,6 +77,7 @@ builder.Services.AddAuthorization();
 builder.Services.AddScoped<CreateConversationHandler>();
 builder.Services.AddScoped<SendMessageHandler>();
 builder.Services.AddScoped<GetConversationsHandler>();
+builder.Services.AddScoped<GetMessagesHandler>();
 
 var app = builder.Build();
 

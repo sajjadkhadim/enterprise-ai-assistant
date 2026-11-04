@@ -1,6 +1,8 @@
 import {
   Component,
+  DestroyRef,
   inject,
+  OnInit,
   signal
 } from '@angular/core';
 
@@ -8,10 +10,17 @@ import {
   FormsModule
 } from '@angular/forms';
 
-import { marked } from 'marked';
+import { ActivatedRoute, Router } from '@angular/router';
 
-import { ChatMessage } from '../chat.models';
+import { marked } from 'marked';
+import { firstValueFrom } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+
+import { ChatMessage, ConversationMessage } from '../chat.models';
 import { ChatService } from '../chat.service';
+
+import { renderChatMarkdown } from './code-block-copy';
+
 
 @Component({
   selector: 'app-chat',
@@ -23,23 +32,73 @@ import { ChatService } from '../chat.service';
   styleUrl: './chat.scss'
 })
 export class Chat {
-  private readonly chatService =
-    inject(ChatService);
+  private readonly route = inject(ActivatedRoute);
+private readonly router = inject(Router);
+  private readonly chatService = inject(ChatService);
+  private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly conversationId =
-    signal<string | null>(null);
 
-  protected readonly messages =
-    signal<ChatMessage[]>([]);
+  protected readonly conversationId = signal<string | null>(null);
 
-  protected readonly messageText =
-    signal('');
+  protected readonly messages = signal<ChatMessage[]>([]);
 
-  protected readonly isSending =
-    signal(false);
+  protected readonly messageText = signal('');
 
-  protected readonly errorMessage =
-    signal('');
+  protected readonly isSending = signal(false);
+
+  protected readonly errorMessage = signal('');
+
+  ngOnInit(): void {
+    this.route.paramMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(params => {
+        const conversationId =
+          params.get('conversationId');
+  
+        this.conversationId.set(conversationId);
+  
+        if (conversationId) {
+          this.loadMessages(conversationId);
+        } else {
+          this.messages.set([]);
+          this.errorMessage.set('');
+        }
+      });
+  }
+
+  private loadMessages(
+    conversationId: string
+  ): void {
+    this.errorMessage.set('');
+  
+    this.chatService
+      .getMessages(conversationId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: messages => {
+          const chatMessages: ChatMessage[] =
+            messages.map(message => ({
+              role: message.role,
+              content: message.content
+            }));
+  
+          this.messages.set(chatMessages);
+        },
+  
+        error: error => {
+          console.error(
+            'Failed to load conversation messages:',
+            error
+          );
+  
+          this.messages.set([]);
+  
+          this.errorMessage.set(
+            'Unable to load conversation messages.'
+          );
+        }
+      });
+  }
 
   protected async sendMessage(): Promise<void> {
     const message =
@@ -131,6 +190,6 @@ export class Chat {
   }
 
   protected renderMarkdown(content: string): string {
-    return marked.parse(content) as string;
+    return renderChatMarkdown(content);
   }
 }

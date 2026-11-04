@@ -5,10 +5,7 @@
       <h1>Enterprise AI</h1>
     </div>
 
-    <button
-      type="button"
-      class="logout-button"
-      (click)="logout()">
+    <button type="button" class="logout-button" (click)="logout()">
       Sign out
     </button>
   </header>
@@ -17,9 +14,50 @@
 
     <aside class="sidebar">
       <nav>
-        <a routerLink="/">
+        <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" class="new-chat">
           + Chat
         </a>
+
+        <div class="conversation-list">
+
+          @if (conversationsLoading()) {
+          <div class="conversation-status">
+            Loading conversations...
+          </div>
+          }
+
+          @if (
+          !conversationsLoading() &&
+          conversations().length === 0
+          ) {
+          <div class="conversation-status">
+            No conversations yet.
+          </div>
+          }
+
+          @for (
+          conversation of conversations();
+          track conversation.id
+          ) {
+          <a [routerLink]="[
+              '/chat',
+              conversation.id
+            ]" routerLinkActive="active" class="conversation-item">
+
+            <span class="conversation-title">
+              {{ conversation.title }}
+            </span>
+
+          </a>
+          }
+
+          @if (conversationsError()) {
+          <div class="conversation-error">
+            {{ conversationsError() }}
+          </div>
+          }
+
+        </div>
       </nav>
     </aside>
 
