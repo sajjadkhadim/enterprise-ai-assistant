@@ -8,6 +8,10 @@ public interface IConversationRepository
         Guid id,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<Conversation>> GetByUserIdAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default);
+
     Task AddAsync(
         Conversation conversation,
         CancellationToken cancellationToken = default);

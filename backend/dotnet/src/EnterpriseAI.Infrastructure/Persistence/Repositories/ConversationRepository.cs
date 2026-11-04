@@ -25,6 +25,17 @@ public sealed class ConversationRepository
                 cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Conversation>> GetByUserIdAsync(
+    Guid userId,
+    CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Conversations
+            .AsNoTracking()
+            .Where(x => x.UserId == userId)
+            .OrderByDescending(x => x.UpdatedAt)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task AddAsync(
         Conversation conversation,
         CancellationToken cancellationToken = default)

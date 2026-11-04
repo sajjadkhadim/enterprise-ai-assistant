@@ -1,16 +1,17 @@
 import {
   Component,
-  inject
+  inject,
+  signal
 } from '@angular/core';
 
 import {
   FormsModule
 } from '@angular/forms';
 
+import { marked } from 'marked';
+
 import { ChatMessage } from '../chat.models';
-
 import { ChatService } from '../chat.service';
-
 
 @Component({
   selector: 'app-chat',
@@ -25,36 +26,44 @@ export class Chat {
   private readonly chatService =
     inject(ChatService);
 
-  protected conversationId: string | null = null;
+  protected readonly conversationId =
+    signal<string | null>(null);
 
-  protected messages: ChatMessage[] = [];
+  protected readonly messages =
+    signal<ChatMessage[]>([]);
 
-  protected messageText = '';
+  protected readonly messageText =
+    signal('');
 
-  protected isSending = false;
+  protected readonly isSending =
+    signal(false);
 
-  protected errorMessage = '';
+  protected readonly errorMessage =
+    signal('');
 
   protected async sendMessage(): Promise<void> {
     const message =
-      this.messageText.trim();
+      this.messageText().trim();
 
-    if (!message || this.isSending) {
+    if (!message || this.isSending()) {
       return;
     }
 
-    this.isSending = true;
-    this.errorMessage = '';
+    this.isSending.set(true);
+    this.errorMessage.set('');
 
-    this.messages.push({
-      role: 'user',
-      content: message
-    });
+    this.messages.update(messages => [
+      ...messages,
+      {
+        role: 'user',
+        content: message
+      }
+    ]);
 
-    this.messageText = '';
+    this.messageText.set('');
 
     try {
-      if (!this.conversationId) {
+      if (!this.conversationId()) {
         const conversation =
           await this.chatService
             .createConversation({
@@ -68,14 +77,24 @@ export class Chat {
           );
         }
 
-        this.conversationId =
-          conversation.id;
+        this.conversationId.set(
+          conversation.id
+        );
+      }
+
+      const conversationId =
+        this.conversationId();
+
+      if (!conversationId) {
+        throw new Error(
+          'Conversation ID is missing.'
+        );
       }
 
       const response =
         await this.chatService
           .sendMessage(
-            this.conversationId,
+            conversationId,
             {
               message
             }
@@ -88,10 +107,13 @@ export class Chat {
         );
       }
 
-      this.messages.push({
-        role: 'assistant',
-        content: response.content
-      });
+      this.messages.update(messages => [
+        ...messages,
+        {
+          role: 'assistant',
+          content: response.content
+        }
+      ]);
 
     } catch (error) {
       console.error(
@@ -99,11 +121,16 @@ export class Chat {
         error
       );
 
-      this.errorMessage =
-        'Unable to get a response from the AI service.';
+      this.errorMessage.set(
+        'Unable to get a response from the AI service.'
+      );
 
     } finally {
-      this.isSending = false;
+      this.isSending.set(false);
     }
+  }
+
+  protected renderMarkdown(content: string): string {
+    return marked.parse(content) as string;
   }
 }

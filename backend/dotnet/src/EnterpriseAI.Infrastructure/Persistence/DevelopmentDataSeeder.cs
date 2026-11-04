@@ -9,20 +9,21 @@ public static class DevelopmentDataSeeder
         AppDbContext dbContext,
         CancellationToken cancellationToken = default)
     {
-        if (await dbContext.Users.AnyAsync(cancellationToken))
-        {
-            return;
-        }
+        // if (await dbContext.Users.AnyAsync(cancellationToken))
+        // {
+        //     return;
+        // }
 
-        // var user = User.Create(
-        //     "developer@example.com",
-        //     "Development User");
+        var user = User.Create(
+            "demo@example.com",
+            "Demo User",
+            BCrypt.Net.BCrypt.HashPassword("password123"));
 
-        // await dbContext.Users.AddAsync(
-        //     user,
-        //     cancellationToken);
+        await dbContext.Users.AddAsync(
+            user,
+            cancellationToken);
 
-        // await dbContext.SaveChangesAsync(
-        //     cancellationToken);
+        await dbContext.SaveChangesAsync(
+            cancellationToken);
     }
 }

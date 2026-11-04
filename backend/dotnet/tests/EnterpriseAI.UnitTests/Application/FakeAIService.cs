@@ -16,4 +16,17 @@ public sealed class FakeAIService : IAIService
                 20,
                 100));
     }
+
+    public Task<AIChatResponse> ChatNewAsync(
+        AIChatRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(
+            new AIChatResponse(
+                "This is a test AI response.",
+                "test-model",
+                10,
+                20,
+                100));
+    }
 }

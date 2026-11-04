@@ -58,7 +58,7 @@ public sealed class SendMessageHandler
             userMessage,
             cancellationToken);
 
-        var aiResponse = await _aiService.ChatAsync(
+        var aiResponse = await _aiService.ChatNewAsync(
             new AIChatRequest(
                 userId,
                 conversation.Id,

@@ -20,7 +20,15 @@ export const routes: Routes = [
     children: [
       {
         path: '',
-        loadComponent: () => import('./features/chat/chat/chat').then((m) => m.Chat),
+        loadComponent: () =>
+          import('./features/chat/chat/chat')
+            .then((m) => m.Chat),
+      },
+      {
+        path: 'chat/:conversationId',
+        loadComponent: () =>
+          import('./features/chat/chat/chat')
+            .then((m) => m.Chat),
       },
     ],
   },

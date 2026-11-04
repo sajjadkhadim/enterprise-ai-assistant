@@ -21,17 +21,13 @@ public class SendMessageHandlerTests
 
         var conversationId = conversation.Id;
 
-        var conversationRepository =
-            Substitute.For<IConversationRepository>();
+        var conversationRepository = Substitute.For<IConversationRepository>();
 
-        var messageRepository =
-            Substitute.For<IMessageRepository>();
+        var messageRepository = Substitute.For<IMessageRepository>();
 
-        var currentUser =
-            Substitute.For<ICurrentUser>();
+        var currentUser = Substitute.For<ICurrentUser>();
 
-        var aiService =
-            new FakeAIService();
+        var aiService = new FakeAIService();
 
         currentUser
             .UserId
@@ -213,6 +209,19 @@ public class SendMessageHandlerTests
     private sealed class FakeAIService : IAIService
     {
         public Task<AIChatResponse> ChatAsync(
+            AIChatRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(
+                new AIChatResponse(
+                    "This is a test AI response.",
+                    "test-model",
+                    10,
+                    5,
+                    100));
+        }
+
+        public Task<AIChatResponse> ChatNewAsync(
             AIChatRequest request,
             CancellationToken cancellationToken = default)
         {

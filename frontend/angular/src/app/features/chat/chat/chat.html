@@ -12,7 +12,7 @@
 
   <section class="messages">
 
-    @if (messages.length === 0) {
+    @if (messages().length === 0) {
       <div class="empty-state">
         <h3>How can I help you?</h3>
 
@@ -22,20 +22,19 @@
       </div>
     }
 
-    @for (message of messages; track $index) {
+    @for (message of messages(); track $index) {
       <div
         class="message"
         [class.user]="message.role === 'user'"
         [class.assistant]="message.role === 'assistant'">
 
-        <div class="message-content">
-          {{ message.content }}
+        <div class="message-content" [innerHTML]="renderMarkdown(message.content)">
         </div>
 
       </div>
     }
 
-    @if (isSending) {
+    @if (isSending()) {
       <div class="message assistant">
         <div class="message-content">
           Thinking...
@@ -45,9 +44,9 @@
 
   </section>
 
-  @if (errorMessage) {
+  @if (errorMessage()) {
     <div class="error">
-      {{ errorMessage }}
+      {{ errorMessage() }}
     </div>
   }
 
@@ -57,17 +56,18 @@
 
     <textarea
       name="message"
-      [(ngModel)]="messageText"
+      [ngModel]="messageText()"
+      (ngModelChange)="messageText.set($event)"
       placeholder="Message the AI assistant..."
       rows="2"
-      [disabled]="isSending">
+      [disabled]="isSending()">
     </textarea>
 
     <button
       type="submit"
-      [disabled]="!messageText.trim() || isSending">
+      [disabled]="!messageText().trim() || isSending()">
 
-      @if (isSending) {
+      @if (isSending()) {
         Sending...
       } @else {
         Send
