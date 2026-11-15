@@ -83,6 +83,7 @@ private readonly router = inject(Router);
             }));
   
           this.messages.set(chatMessages);
+          
         },
   
         error: error => {

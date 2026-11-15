@@ -7,3 +7,10 @@ public sealed record ConversationMessageItem(
     MessageRole Role,
     string Content,
     DateTimeOffset CreatedAt);
+
+
+public sealed record ConversationMessageItemRecord(
+    Guid Id,
+    string Role,
+    string Content,
+    DateTimeOffset CreatedAt);    

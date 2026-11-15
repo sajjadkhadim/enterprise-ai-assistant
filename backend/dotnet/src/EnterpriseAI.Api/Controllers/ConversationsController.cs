@@ -2,8 +2,10 @@ using EnterpriseAI.Application.Conversations.CreateConversation;
 using EnterpriseAI.Application.Conversations.GetConversations;
 using EnterpriseAI.Application.Conversations.GetMessages;
 using EnterpriseAI.Application.Conversations.SendMessage;
+using EnterpriseAI.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.OpenApi;
 
 namespace EnterpriseAI.Api.Controllers;
 
@@ -56,7 +58,7 @@ public sealed class ConversationsController : ControllerBase
     }
 
     [HttpGet("{conversationId:guid}/messages")]
-    public async Task<ActionResult<IReadOnlyList<ConversationMessageItem>>> GetMessages(
+    public async Task<ActionResult<IReadOnlyList<ConversationMessageItemRecord>>> GetMessages(
     Guid conversationId,
     CancellationToken cancellationToken)
     {
@@ -65,7 +67,18 @@ public sealed class ConversationsController : ControllerBase
                 conversationId,
                 cancellationToken);
 
-        return Ok(result);
+        var response = result
+        .Select(x => new ConversationMessageItemRecord(
+            x.Id,
+            x.Role == MessageRole.User
+                ? MessageRole.User.GetDisplayName().ToLower()
+                : MessageRole.Assistant.GetDisplayName().ToLower(),
+            x.Content,
+            x.CreatedAt
+        ))
+        .ToList();
+
+        return Ok(response);
     }
 
     [HttpPost("{conversationId:guid}/messages")]
