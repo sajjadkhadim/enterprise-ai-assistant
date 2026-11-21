@@ -30,10 +30,9 @@ builder.Services.AddCors(options =>
 
 builder.Services.AddControllers();
 
-builder.Services.AddInfrastructure(
-    builder.Configuration);
-    
 // Add services to the container.
+builder.Services.AddInfrastructure(builder.Configuration);
+
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
@@ -49,9 +48,7 @@ var jwtOptions =
     ?? throw new InvalidOperationException(
         "JWT configuration is missing.");
 
-builder.Services
-    .AddAuthentication(
-        JwtBearerDefaults.AuthenticationScheme)
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
         options.TokenValidationParameters =
@@ -73,11 +70,6 @@ builder.Services
     });
 
 builder.Services.AddAuthorization();
-
-builder.Services.AddScoped<CreateConversationHandler>();
-builder.Services.AddScoped<SendMessageHandler>();
-builder.Services.AddScoped<GetConversationsHandler>();
-builder.Services.AddScoped<GetMessagesHandler>();
 
 var app = builder.Build();
 
@@ -104,11 +96,6 @@ app.UseAuthentication();
 
 app.UseAuthorization();
 
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
-
 app.MapGet("/health", () =>
 {
     var health = new {
@@ -117,13 +104,8 @@ app.MapGet("/health", () =>
     };
     return health;
 })
-.WithName("GetHealthStatus");
+.WithName("Get Health Status");
 
 app.MapControllers();
 
 app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}

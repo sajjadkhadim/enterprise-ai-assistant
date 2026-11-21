@@ -11,6 +11,16 @@ import {
   RegisterResponse
 } from './auth.models';
 
+/**
+ * @description
+ * The `AuthService` provides authentication service that shortens creating instances of
+ * `Register`,`Login`, `Logout`, and `Token`. It reduces the amount of boilerplate needed to
+ * build complex auth operations.
+ *
+ * @see [JWT Guide](guide/jwt.io)
+ *
+ * @publicApi
+ */
 @Injectable({
   providedIn: 'root'
 })

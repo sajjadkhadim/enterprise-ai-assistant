@@ -2,6 +2,10 @@ using EnterpriseAI.Application.Abstractions.AI;
 using EnterpriseAI.Application.Abstractions.Persistence;
 using EnterpriseAI.Application.Authentication.Login;
 using EnterpriseAI.Application.Authentication.Register;
+using EnterpriseAI.Application.Conversations.CreateConversation;
+using EnterpriseAI.Application.Conversations.GetConversations;
+using EnterpriseAI.Application.Conversations.GetMessages;
+using EnterpriseAI.Application.Conversations.SendMessage;
 using EnterpriseAI.Infrastructure.AI;
 using EnterpriseAI.Infrastructure.Authentication;
 using EnterpriseAI.Infrastructure.Persistence;
@@ -37,14 +41,24 @@ public static class DependencyInjection
         services.AddScoped<IPasswordHasher, PasswordHasher>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
 
+        services.AddScoped<CreateConversationHandler>();
+        services.AddScoped<SendMessageHandler>();
+        services.AddScoped<GetConversationsHandler>();
+        services.AddScoped<GetMessagesHandler>();
+
         services.Configure<AIOptions>(configuration.GetSection(AIOptions.SectionName));
+        
         services.AddHttpClient<IAIService, FastApiAIService>(
         (serviceProvider, client) =>
         {
+            var options = serviceProvider.GetRequiredService<IOptions<AIOptions>>();
 
-            var options = serviceProvider.GetRequiredService<IOptions<AIOptions>>().Value;
+            var aiSevice = 
+                options.Value
+                ?? throw new InvalidOperationException(
+                    "AI Service configuration is missing.");
 
-            client.BaseAddress = new Uri(options.BaseUrl);
+            client.BaseAddress = new Uri(aiSevice.BaseUrl);
 
             client.Timeout = TimeSpan.FromSeconds(60);
         });

@@ -30,7 +30,7 @@ public sealed class FastApiAIService : IAIService
         _httpClient.DefaultRequestHeaders.Add("X-User-Id", request.UserId.ToString());
 
         using var response = await _httpClient.PostAsJsonAsync(
-            "/api/v1/ai/chat",
+            _options.ChatEndpoint,
             httpRequest,
             cancellationToken);
 
